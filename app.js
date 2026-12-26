@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 6;
+const VERSION = 7;
 const PAGE = 5; // 처음에 보여줄 완료 항목 개수 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
@@ -16,6 +16,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const squash = (s) => s.replace(/\s/g, '').toLowerCase();
+const rank = (x) => (Number.isFinite(x.pos) ? x.pos : x.created); // 아직 안 한 것의 순서: 클수록 위
 function dayLabel(s) {
   const [y, m, d] = s.split('-').map(Number);
   return `${y === new Date().getFullYear() ? '' : `${y}년 `}${m}월 ${d}일`;
@@ -63,7 +64,7 @@ function render() {
   swiped = drag = null; // 줄을 새로 그리므로 밀린 상태도 사라진다
   const T = TABS[tab], u = ui[tab];
   const mine = store.all().filter((x) => x.list === tab);
-  const todo = mine.filter((x) => !x.done).sort((a, b) => b.created - a.created);
+  const todo = mine.filter((x) => !x.done).sort((a, b) => rank(b) - rank(a));
   const done = mine.filter((x) => x.done).sort((a, b) => (a.done < b.done ? 1 : a.done > b.done ? -1 : b.created - a.created));
   document.body.dataset.tab = tab;
   for (const b of document.querySelectorAll('.tabs button')) {
@@ -288,9 +289,12 @@ document.addEventListener('pointerdown', (e) => {
   if (!slide) return;
   const li = slide.parentElement;
   drag = { id: e.pointerId, li, slide, x: e.clientX, y: e.clientY, from: li === swiped ? -SWIPE : 0, at: 0, on: false };
+  const d = drag;
+  if (!swiped) setTimeout(() => { if (drag === d && !d.on) lift(d); }, HOLD);
 });
 document.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
+  if (drag.lift) { drag.lift.y = e.clientY; return; }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.on) {
     if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) { drag = null; return; } // 위아래로 넘기는 중
@@ -307,6 +311,7 @@ document.addEventListener('pointermove', (e) => {
 function drop(cancelled) {
   const d = drag;
   drag = null;
+  if (d && d.lift) { dragEnd = Date.now(); settle(d.lift, cancelled); return; }
   if (!d || !d.on) return;
   dragEnd = Date.now();
   d.li.classList.remove('drag');
@@ -322,6 +327,63 @@ document.addEventListener('click', (e) => { // 밀고 난 직후나 열린 줄�
   if (justDragged || closing) { e.stopPropagation(); e.preventDefault(); }
   if (closing && !justDragged) closeSwipe();
 }, true);
+
+/* ---------- 꾹 누르면 순서 바꾸기 (아직 안 한 것만. 완료한 것은 완료일 순서) ---------- */
+const HOLD = 500; // 꾹 누르는 시간(밀리초)
+
+function lift(d) {
+  const { li } = d;
+  if (li.classList.contains('done')) { d.lift = { y: d.y }; toast('완료한 것은 완료일 순서로 보여요'); return; }
+  const rows = [...li.parentElement.children];
+  const boxes = rows.map((r) => ({ top: r.offsetTop, h: r.offsetHeight }));
+  const L = d.lift = { rows, boxes, from: rows.indexOf(li), to: rows.indexOf(li), y: d.y, start: d.y + scrollY };
+  li.classList.add('lift');
+  li.parentElement.classList.add('sorting');
+  d.slide.setPointerCapture(d.id);
+  if (navigator.vibrate) navigator.vibrate(15);
+  const frame = () => {
+    if (drag !== d) return;
+    follow(L);
+    requestAnimationFrame(frame);
+  };
+  frame();
+}
+/** 든 줄은 손가락을 따라가고, 지나친 줄은 비켜 준다. 화면 끝에 닿으면 넘긴다 */
+function follow(L) {
+  const { rows, boxes, from } = L, me = boxes[from], last = boxes[boxes.length - 1];
+  const min = boxes[0].top - me.top, max = last.top + last.h - me.top - me.h;
+  const want = L.y + scrollY - L.start;
+  const over = L.y < 90 && want > min ? L.y - 90 : L.y > innerHeight - 130 && want < max ? L.y - innerHeight + 130 : 0;
+  if (over) scrollBy(0, Math.max(-12, Math.min(12, over / 5)));
+  const dy = Math.max(min, Math.min(max, L.y + scrollY - L.start));
+  L.to = from;
+  rows.forEach((r, i) => {
+    if (i === from) { r.style.transform = `translateY(${dy}px)`; return; }
+    const mid = boxes[i].top + boxes[i].h / 2;
+    const move = i < from && me.top + dy < mid ? 1 : i > from && me.top + me.h + dy > mid ? -1 : 0;
+    L.to -= move;
+    r.style.transform = move ? `translateY(${move * me.h}px)` : '';
+  });
+}
+function settle(L, cancelled) {
+  if (!L.rows) return;
+  if (!cancelled) follow(L);
+  if (cancelled || L.to === L.from) { render(); return; }
+  const ids = L.rows.map((r) => r.dataset.row || edit.id); // 펼쳐진 줄에는 data-row가 없다
+  const [id] = ids.splice(L.from, 1);
+  ids.splice(L.to, 0, id);
+  const at = (i) => { const x = store.get(ids[i]); return x && rank(x); };
+  const up = at(L.to - 1), down = at(L.to + 1);
+  const pos = up === undefined ? down + 1 : down === undefined ? up - 1000 : (up + down) / 2;
+  if ((up === undefined || pos < up) && (down === undefined || pos > down)) {
+    if (!put({ ...store.get(id), pos })) render();
+    return;
+  }
+  const top = Math.max(...ids.map((v, i) => at(i))); // 사이에 넣을 틈이 없으면 전체에 번호를 새로 매긴다
+  if (!ids.every((v, i) => put({ ...store.get(v), pos: top - i * 1000 }))) render();
+}
+document.addEventListener('touchmove', (e) => { if (drag && drag.lift && e.cancelable) e.preventDefault(); }, { passive: false }); // 든 채로는 화면이 넘어가지 않게
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('.slide')) e.preventDefault(); });
 
 /* 아이폰에서 입력할 때 화면이 옆으로 밀리면 되돌린다 */
 const recenter = () => { if (scrollX && (!window.visualViewport || visualViewport.scale <= 1)) scrollTo(0, scrollY); };

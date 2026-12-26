@@ -2,7 +2,7 @@
 
 /* 저장소. 화면(app.js)은 여기 있는 함수만 쓴다.
    지금은 이 기기에만 저장하고, 나중에 이 파일만 Firebase로 바꾸면 실시간 공유가 된다.
-   항목: {id, list: 'eat'|'go'|'do', name, done: 'YYYY-MM-DD'|'', thumb: 작은 사진|'', created: 밀리초} → localStorage
+   항목: {id, list: 'eat'|'go'|'do', name, done: 'YYYY-MM-DD'|'', thumb: 작은 사진|'', created: 밀리초, pos: 옮긴 순서(없으면 created)} → localStorage
    큰 사진은 용량이 커서 IndexedDB에 항목 id로 따로 둔다 */
 const store = (() => {
   const KEY = 'bucketlist.v1';

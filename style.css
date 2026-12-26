@@ -60,7 +60,10 @@ main h2 { margin: 20px 4px 8px; font-size: 15px; color: var(--sub); }
 .slide :focus-visible { outline-offset: -2px; }
 .swipe { position: absolute; inset: 0 0 0 auto; width: 84px; background: #c22f2f; color: #fff; font-weight: 700; visibility: hidden; }
 .open .swipe { visibility: visible; }
-@media (prefers-reduced-motion: reduce) { .slide { transition: none; } }
+.sorting li { transition: transform .18s; }
+.sorting .lift { z-index: 2; transition: none; box-shadow: 0 4px 16px rgb(0 0 0 / .28); }
+.sorting .lift .slide { background: var(--tint); }
+@media (prefers-reduced-motion: reduce) { .slide, .sorting li { transition: none; } }
 .check { flex: none; width: 50px; min-height: 60px; display: grid; place-items: center; align-self: start; }
 .check svg { width: 28px; height: 28px; border: 2px solid var(--sub); border-radius: 50%; fill: none; stroke: transparent; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .done .check svg { background: var(--accent); border-color: var(--accent); stroke: var(--on-accent); }
