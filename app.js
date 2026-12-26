@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 3;
+const VERSION = 4;
 const PAGE = 5; // 처음에 보여줄 완료 항목 개수 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
@@ -50,15 +50,17 @@ function rowHtml(x) {
   if (edit && edit.id === x.id) return editHtml();
   const id = esc(x.id), name = esc(x.name);
   return `<li class="${x.done ? 'done' : ''}" data-row="${id}">
-    <button type="button" class="check" role="checkbox" aria-checked="${!!x.done}" data-act="check" data-id="${id}" aria-label="${name} 완료">
+    <button type="button" class="swipe" data-act="del" data-id="${id}" aria-label="${name} 삭제">삭제</button>
+    <div class="slide"><button type="button" class="check" role="checkbox" aria-checked="${!!x.done}" data-act="check" data-id="${id}" aria-label="${name} 완료">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.500l4 4 8-9"/></svg></button>
     <button type="button" class="body" data-act="edit" data-id="${id}" aria-label="${name} 고치기">
       <b>${name}</b>${x.done ? `<small>${dayLabel(x.done)}</small>` : ''}</button>
-    ${x.done && x.thumb ? `<button type="button" class="thumb" data-act="view" data-id="${id}" aria-label="${name} 사진 크게 보기"><img src="${x.thumb}" alt=""></button>` : ''}
+    ${x.done && x.thumb ? `<button type="button" class="thumb" data-act="view" data-id="${id}" aria-label="${name} 사진 크게 보기"><img src="${x.thumb}" alt="" draggable="false"></button>` : ''}</div>
   </li>`;
 }
 
 function render() {
+  swiped = drag = null; // 줄을 새로 그리므로 밀린 상태도 사라진다
   const T = TABS[tab], u = ui[tab];
   const mine = store.all().filter((x) => x.list === tab);
   const todo = mine.filter((x) => !x.done).sort((a, b) => b.created - a.created);
@@ -168,17 +170,19 @@ const ACTS = {
     img.alt = `${x.name} 사진`;
     if (!$('#photo').open) $('#photo').showModal();
   },
-  del() {
-    const x = store.get(edit.id);
+  /** 밀어서 나온 삭제 버튼은 id를 주고, 고치기 화면의 삭제 버튼은 펼친 항목을 지운다 */
+  del(id = edit.id) {
+    const x = store.get(id);
+    closeSwipe();
     if (!x) { edit = null; render(); return; }
-    askDelete(x.name, async () => {
-      edit = null;
+    askDelete(x.name + (x.thumb ? '\n사진도 함께 삭제돼요' : ''), async () => {
+      if (edit && edit.id === id) edit = null;
       let big;
-      try { big = x.thumb && await store.getPhoto(x.id); } catch (e) { /* 큰 사진이 없어도 삭제는 한다 */ }
-      if (!store.remove(x.id)) { render(); toast(FAIL); return; }
-      if (big) store.removePhoto(x.id).catch(() => {});
+      try { big = x.thumb && await store.getPhoto(id); } catch (e) { /* 큰 사진이 없어도 삭제는 한다 */ }
+      if (!store.remove(id)) { render(); toast(FAIL); return; }
+      if (big) store.removePhoto(id).catch(() => {});
       toast('삭제했어요', '되돌리기', async () => {
-        try { if (big) await store.putPhoto(x.id, big); } catch (e) { toast('사진은 되돌리지 못했어요'); }
+        try { if (big) await store.putPhoto(id, big); } catch (e) { toast('사진은 되돌리지 못했어요'); }
         put(x);
       });
     });
@@ -258,6 +262,59 @@ document.addEventListener('submit', (e) => {
   $(`[data-row="${id}"]`).scrollIntoView({ block: 'nearest' });
   toast('추가했어요');
 });
+
+/* ---------- 왼쪽으로 밀면 삭제 버튼 ---------- */
+const SWIPE = 84; // 삭제 버튼 너비 (style.css와 같게)
+let swiped = null; // 밀려서 열린 줄(li)
+let drag = null;
+let dragEnd = 0;
+
+function closeSwipe() {
+  if (!swiped) return;
+  swiped.classList.remove('open');
+  $('.slide', swiped).style.transform = '';
+  swiped = null;
+}
+document.addEventListener('pointerdown', (e) => {
+  const slide = e.isPrimary && e.button === 0 && e.target.closest('.slide');
+  if (drag) drop(true);
+  if (!slide) return;
+  const li = slide.parentElement;
+  drag = { id: e.pointerId, li, slide, x: e.clientX, y: e.clientY, from: li === swiped ? -SWIPE : 0, at: 0, on: false };
+});
+document.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.on) {
+    if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) { drag = null; return; } // 위아래로 넘기는 중
+    if (Math.abs(dx) < 8) return;
+    if (swiped !== drag.li) closeSwipe();
+    drag.on = true;
+    drag.li.classList.add('open', 'drag');
+    drag.slide.setPointerCapture(e.pointerId);
+  }
+  drag.at = Math.max(-SWIPE, Math.min(0, drag.from + dx));
+  drag.slide.style.transform = `translateX(${drag.at}px)`;
+});
+/** 손을 뗐을 때: 절반 넘게 밀렸으면 열고, 아니면 닫는다 */
+function drop(cancelled) {
+  const d = drag;
+  drag = null;
+  if (!d || !d.on) return;
+  dragEnd = Date.now();
+  d.li.classList.remove('drag');
+  swiped = d.li;
+  if ((cancelled ? d.from : d.at) < -SWIPE / 2) d.slide.style.transform = `translateX(${-SWIPE}px)`;
+  else closeSwipe();
+}
+document.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) drop(false); });
+document.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) drop(true); });
+document.addEventListener('click', (e) => { // 밀고 난 직후나 열린 줄이 있을 때의 누르기는 닫기만 한다
+  const justDragged = Date.now() - dragEnd < 300 && !!e.target.closest('.slide');
+  const closing = swiped && !e.target.closest('.swipe') && !!e.target.closest('#app');
+  if (justDragged || closing) { e.stopPropagation(); e.preventDefault(); }
+  if (closing && !justDragged) closeSwipe();
+}, true);
 
 /* 아이폰에서 입력할 때 화면이 옆으로 밀리면 되돌린다 */
 const recenter = () => { if (scrollX && (!window.visualViewport || visualViewport.scale <= 1)) scrollTo(0, scrollY); };
