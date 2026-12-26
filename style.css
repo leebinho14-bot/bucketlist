@@ -31,7 +31,8 @@ h1, h2, p { margin: 0; }
 main { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 140px); }
 header { margin: 0 4px; display: flex; align-items: center; gap: 12px; }
 h1 { font-size: 26px; line-height: 1.25; }
-header p { flex: 1; text-align: right; color: var(--sub); font-size: 14px; font-variant-numeric: tabular-nums; }
+header div { flex: 1; min-width: 0; }
+header p { color: var(--sub); font-size: 14px; font-variant-numeric: tabular-nums; }
 header p b { color: var(--accent); }
 .plus { flex: none; width: 44px; height: 44px; margin-left: auto; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
 .plus svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; transition: transform .15s; }

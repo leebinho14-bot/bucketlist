@@ -1,12 +1,12 @@
 'use strict';
 
-const VERSION = 5;
+const VERSION = 6;
 const PAGE = 5; // 처음에 보여줄 완료 항목 개수 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
-  eat: { title: '먹고싶은 것', hint: '예: 성수동 파스타' },
-  go: { title: '가고싶은 곳', hint: '예: 제주 비자림' },
-  do: { title: '하고싶은 것', hint: '예: 한강에서 자전거 타기' },
+  eat: { title: '함께 먹고싶은 것', hint: '예: 성수동 파스타' },
+  go: { title: '함께 가고싶은 곳', hint: '예: 제주 비자림' },
+  do: { title: '함께 하고싶은 것', hint: '예: 한강에서 자전거 타기' },
 };
 
 /* ---------- 도우미 ---------- */
@@ -69,8 +69,8 @@ function render() {
   for (const b of document.querySelectorAll('.tabs button')) {
     if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
-  $('#app').innerHTML = `<header><h1>${T.title}</h1>
-      ${mine.length ? `<p>${mine.length}개 중 <b>${done.length}개</b> 완료</p>` : ''}
+  $('#app').innerHTML = `<header><div><h1>${T.title}</h1>
+      ${mine.length ? `<p>${mine.length}개 중 <b>${done.length}개</b> 완료</p>` : ''}</div>
       <button type="button" class="plus" data-act="adding" aria-expanded="${u.adding}" aria-label="${u.adding ? '입력칸 닫기' : '새로 추가'}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></header>
     ${u.adding ? `<form id="add" class="card" novalidate>${field('name', T.hint, u.name)}<button class="primary">추가</button></form>` : ''}
