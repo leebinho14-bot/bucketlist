@@ -1,12 +1,12 @@
 'use strict';
 
-const VERSION = 1;
-const PAGE = 10; // 처음에 보여줄 완료 항목 개수
+const VERSION = 2;
+const PAGE = 5; // 처음에 보여줄 완료 항목 개수 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
-  eat: { title: '먹고싶은 것', hint: '예: 성수동 파스타', empty: '먹고싶은 것을 적어 보세요.', review: '먹어보니 어땠나요? (선택)' },
-  go: { title: '가고싶은 곳', hint: '예: 제주 비자림', empty: '가고싶은 곳을 적어 보세요.', review: '다녀오니 어땠나요? (선택)' },
-  do: { title: '하고싶은 것', hint: '예: 한강에서 자전거 타기', empty: '하고싶은 것을 적어 보세요.', review: '해보니 어땠나요? (선택)' },
+  eat: { title: '먹고싶은 것', hint: '예: 성수동 파스타' },
+  go: { title: '가고싶은 곳', hint: '예: 제주 비자림' },
+  do: { title: '하고싶은 것', hint: '예: 한강에서 자전거 타기' },
 };
 
 /* ---------- 도우미 ---------- */
@@ -22,34 +22,39 @@ function dayLabel(s) {
 }
 
 /* ---------- 상태: 입력 중인 글은 화면을 다시 그려도 남는다 ---------- */
-const newUi = () => ({ name: '', memo: '', limit: PAGE });
+const newUi = () => ({ name: '', adding: false, limit: PAGE });
 const ui = { eat: newUi(), go: newUi(), do: newUi() };
 let tab = 'eat';
-let edit = null; // 고치는 중인 항목의 사본
+let edit = null; // 펼친 항목의 사본. finish: 완료 처리 중, photo: 새로 고른 큰 사진, busy: 저장·사진 읽는 중
 
 /* ---------- 화면 ---------- */
-const field = (name, label, value, max) => `<label class="field"><input name="${name}" autocomplete="off" maxlength="${max}"
+const field = (name, label, value) => `<label class="field"><input name="${name}" autocomplete="off" maxlength="60"
   placeholder="${esc(label)}" aria-label="${esc(label)}" value="${esc(value)}"></label>`;
 
 function editHtml() {
+  const done = edit.finish || edit.done;
   return `<li><form id="edit" class="editor" novalidate>
-    <div class="fields">${field('name', '이름', edit.name, 60)}${field('memo', '메모 (선택)', edit.memo, 200)}${
-      edit.done ? field('review', TABS[tab].review, edit.review, 200)
-        + `<label class="field when"><span>완료일</span><input type="date" name="done" value="${edit.done}" max="${today()}" aria-label="완료일"></label>` : ''}</div>
-    <div class="two"><button type="button" data-act="cancel">취소</button><button class="save">저장</button></div>
-    <button type="button" class="remove" data-act="del">이 항목 삭제</button>
+    ${edit.finish ? `<h3>${esc(edit.name)}</h3>` : ''}
+    <div class="fields">${edit.finish ? '' : field('name', '이름', edit.name)}${done ? `
+      <label class="field when"><span>완료일</span><input type="date" name="done" value="${edit.done}" max="${today()}" aria-label="완료일"></label>
+      <div class="field shot">${edit.thumb ? `<img src="${edit.thumb}" alt="고른 사진">` : ''}
+        <button type="button" data-act="pick">${edit.busy === 'photo' ? '사진 읽는 중…' : edit.thumb ? '사진 바꾸기' : '사진 넣기 (선택)'}</button>
+        ${edit.thumb ? '<button type="button" class="drop" data-act="drop">빼기</button>' : ''}</div>
+      <input type="file" id="file" accept="image/*" hidden>` : ''}</div>
+    <div class="two"><button type="button" data-act="cancel">취소</button><button class="save" ${edit.busy ? 'disabled' : ''}>${edit.finish ? '완료' : '저장'}</button></div>
+    ${edit.finish ? '' : '<button type="button" class="remove" data-act="del">이 항목 삭제</button>'}
   </form></li>`;
 }
 
 function rowHtml(x) {
   if (edit && edit.id === x.id) return editHtml();
   const id = esc(x.id), name = esc(x.name);
-  return `<li class="${x.done ? 'done' : ''}">
+  return `<li class="${x.done ? 'done' : ''}" data-row="${id}">
     <button type="button" class="check" role="checkbox" aria-checked="${!!x.done}" data-act="check" data-id="${id}" aria-label="${name} 완료">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.500l4 4 8-9"/></svg></button>
     <button type="button" class="body" data-act="edit" data-id="${id}" aria-label="${name} 고치기">
-      <b>${name}</b>${x.memo ? `<small>${esc(x.memo)}</small>` : ''}${x.review ? `<q>${esc(x.review)}</q>` : ''}${
-      x.done ? `<small class="on">${dayLabel(x.done)} 완료</small>` : ''}</button>
+      <b>${name}</b>${x.done ? `<small>${dayLabel(x.done)}</small>` : ''}</button>
+    ${x.done && x.thumb ? `<button type="button" class="thumb" data-act="view" data-id="${id}" aria-label="${name} 사진 크게 보기"><img src="${x.thumb}" alt=""></button>` : ''}
   </li>`;
 }
 
@@ -63,16 +68,41 @@ function render() {
     if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
   $('#app').innerHTML = `<header><h1>${T.title}</h1>
-      ${mine.length ? `<p>${mine.length}개 중 <b>${done.length}개</b> 완료</p>
-      <div class="bar" aria-hidden="true"><i style="width:${(done.length / mine.length) * 100}%"></i></div>` : ''}</header>
-    <form id="add" class="card" novalidate>
-      <div class="fields">${field('name', T.hint, u.name, 60)}${field('memo', '메모 (선택)', u.memo, 200)}</div>
-      <button class="primary">추가</button></form>
-    ${todo.length ? `<ul class="rows">${todo.map(rowHtml).join('')}</ul>`
-      : `<p class="empty">${done.length ? '모두 완료했어요. 다음 것을 적어 보세요.' : T.empty}</p>`}
-    ${done.length ? `<h2 class="sub">완료 ${done.length}</h2><ul class="rows">${done.slice(0, u.limit).map(rowHtml).join('')}</ul>` : ''}
-    ${done.length > u.limit ? '<button type="button" class="more" data-act="more">더 보기</button>' : ''}
-    <p class="foot">초안 ${VERSION} · 지금은 이 기기에만 저장돼요</p>`;
+      ${mine.length ? `<p>${mine.length}개 중 <b>${done.length}개</b> 완료</p>` : ''}
+      <button type="button" class="plus" data-act="adding" aria-expanded="${u.adding}" aria-label="${u.adding ? '입력칸 닫기' : '새로 추가'}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></header>
+    ${u.adding ? `<form id="add" class="card" novalidate>${field('name', T.hint, u.name)}<button class="primary">추가</button></form>` : ''}
+    ${done.length ? `<h2>완료 ${done.length}</h2><ul class="rows">${done.slice(0, u.limit).map(rowHtml).join('')}</ul>` : ''}
+    ${done.length > u.limit ? `<button type="button" class="more" data-act="more">완료 ${done.length - u.limit}개 더 보기</button>` : ''}
+    ${todo.length ? `<h2>아직 ${todo.length}</h2><ul class="rows">${todo.map(rowHtml).join('')}</ul>` : ''}
+    ${mine.length ? '' : '<p class="empty">오른쪽 위 + 를 눌러 첫 번째를 적어 보세요.</p>'}
+    <p class="foot">버전 ${VERSION} · 지금은 이 기기에만 저장돼요</p>`;
+}
+
+/* ---------- 사진: 올리기 전에 줄인다 ---------- */
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const W = img.naturalWidth, H = img.naturalHeight;
+    const draw = (w, h, sx, sy, sw, sh, q) => {
+      const c = document.createElement('canvas'), g = c.getContext('2d');
+      c.width = w; c.height = h;
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, w, h);
+      g.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+      const out = c.toDataURL('image/jpeg', q);
+      if (!out.startsWith('data:image/jpeg;base64,') || out.length < 100) throw new Error('image');
+      return out;
+    };
+    const k = Math.min(1, 1280 / Math.max(W, H)), side = Math.min(W, H);
+    const w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
+    let photo;
+    for (let q = 0.82; q > 0.3; q -= 0.12) { photo = draw(w, h, 0, 0, W, H, q); if (photo.length < 700000) break; }
+    return { photo, thumb: draw(160, 160, (W - side) / 2, (H - side) / 2, side, side, 0.75) };
+  } finally { URL.revokeObjectURL(url); }
 }
 
 /* ---------- 알림과 확인창 ---------- */
@@ -103,71 +133,124 @@ $('#ask').addEventListener('click', (e) => { // 창 바깥을 누르면 취소
 });
 
 /* ---------- 동작 ---------- */
-function openEdit(id) {
+function openEdit(id, finish) {
   const x = store.get(id);
   if (!x) return;
   tab = x.list;
-  edit = { ...x };
+  edit = { id, name: x.name, done: x.done || (finish ? today() : ''), thumb: x.thumb || '', photo: null, finish, busy: '' };
   render();
   $('#edit').scrollIntoView({ block: 'nearest' });
 }
 
 const ACTS = {
+  adding() {
+    const u = ui[tab];
+    u.adding = !u.adding;
+    render();
+    if (u.adding) { scrollTo(0, 0); $('#add input').focus(); }
+  },
   check(id) {
     const x = store.get(id);
     if (!x) return;
+    if (!x.done) { openEdit(id, true); return; }
     if (edit && edit.id === id) edit = null;
-    if (x.done) {
-      if (put({ ...x, done: '' })) toast('완료를 취소했어요', '되돌리기', () => { const now = store.get(id); if (now) put({ ...now, done: x.done }); });
-    } else if (put({ ...x, done: today() })) toast('완료했어요!', '한마디 남기기', () => openEdit(id));
+    if (put({ ...x, done: '' })) toast('완료를 취소했어요', '되돌리기', () => { const now = store.get(id); if (now) put({ ...now, done: x.done }); });
   },
-  edit: openEdit,
+  edit(id) { openEdit(id, false); },
   cancel() { edit = null; render(); },
+  pick() { $('#file').click(); },
+  drop() { edit.thumb = ''; edit.photo = null; render(); },
+  async view(id) {
+    const x = store.get(id), img = $('#photo img');
+    let big;
+    try { big = await store.getPhoto(id); } catch (e) { /* 아래에서 작은 사진으로 대신한다 */ }
+    img.src = big || x.thumb;
+    img.alt = `${x.name} 사진`;
+    if (!$('#photo').open) $('#photo').showModal();
+  },
   del() {
     const x = store.get(edit.id);
     if (!x) { edit = null; render(); return; }
-    askDelete(x.name, () => {
+    askDelete(x.name, async () => {
       edit = null;
-      if (store.remove(x.id)) toast('삭제했어요', '되돌리기', () => put(x)); else { render(); toast(FAIL); }
+      let big;
+      try { big = x.thumb && await store.getPhoto(x.id); } catch (e) { /* 큰 사진이 없어도 삭제는 한다 */ }
+      if (!store.remove(x.id)) { render(); toast(FAIL); return; }
+      if (big) store.removePhoto(x.id).catch(() => {});
+      toast('삭제했어요', '되돌리기', async () => {
+        try { if (big) await store.putPhoto(x.id, big); } catch (e) { toast('사진은 되돌리지 못했어요'); }
+        put(x);
+      });
     });
   },
   more() { ui[tab].limit += 30; render(); },
 };
 
+async function saveEdit() {
+  const d = edit, x = store.get(d.id), name = d.name.trim();
+  if (d.busy) return;
+  if (!x) { edit = null; render(); toast('이미 삭제된 항목이에요'); return; }
+  if (!name) { $('#edit [name=name]').focus(); return; }
+  if (d.finish || x.done) {
+    if (!d.done) { toast('완료일을 골라 주세요'); return; }
+    if (d.done > today()) { toast('완료일은 오늘까지만 고를 수 있어요'); return; }
+  }
+  d.busy = 'save';
+  try {
+    if (d.photo) await store.putPhoto(d.id, d.photo);
+  } catch (e) { d.busy = ''; toast('사진을 저장하지 못했어요. 저장 공간을 확인해 주세요'); return; }
+  const closing = edit === d;
+  if (closing) edit = null;
+  if (!put({ ...(store.get(d.id) || x), name, done: d.done, thumb: d.thumb })) {
+    d.busy = '';
+    if (closing) { edit = d; render(); }
+    return;
+  }
+  if (!d.thumb && x.thumb) store.removePhoto(d.id).catch(() => {});
+  if (d.finish) toast('완료했어요!');
+}
+
 document.addEventListener('click', (e) => {
   const t = e.target.closest('.tabs button');
-  if (t) { tab = t.dataset.tab; edit = null; render(); scrollTo(0, 0); return; }
+  if (t) {
+    for (const u of Object.values(ui)) u.adding = u.adding && !!u.name.trim(); // 적던 글이 있으면 열어 둔다
+    tab = t.dataset.tab; edit = null; render(); scrollTo(0, 0); return;
+  }
   const b = e.target.closest('[data-act]');
   if (b) ACTS[b.dataset.act](b.dataset.id);
 });
+$('#photo').addEventListener('click', () => $('#photo').close());
 
 document.addEventListener('input', (e) => {
   const form = e.target.form;
-  if (!form) return;
+  if (!form || !e.target.name) return;
   if (form.id === 'add') ui[tab][e.target.name] = e.target.value;
   if (form.id === 'edit' && edit) edit[e.target.name] = e.target.value;
 });
 
+document.addEventListener('change', async (e) => {
+  if (e.target.id !== 'file' || !e.target.files[0]) return;
+  const d = edit, file = e.target.files[0];
+  d.busy = 'photo';
+  render();
+  try { Object.assign(d, await shrink(file)); } catch (err) { toast('이 사진은 열 수 없어요. 다른 사진을 골라 주세요'); }
+  d.busy = '';
+  if (edit === d) render();
+});
+
 document.addEventListener('submit', (e) => {
   e.preventDefault();
-  if (e.target.id === 'add') {
-    const u = ui[tab], name = u.name.trim();
-    if (!name) { $('#add [name=name]').focus(); return; }
-    if (store.all().some((x) => x.list === tab && !x.done && squash(x.name) === squash(name))) { toast('이미 목록에 있어요'); return; }
-    const old = { name: u.name, memo: u.memo };
-    Object.assign(u, { name: '', memo: '' }); // 저장과 함께 화면이 다시 그려지므로 먼저 비운다
-    if (document.activeElement) document.activeElement.blur();
-    if (!put({ id: newId(), list: tab, name, memo: old.memo.trim(), review: '', done: '', created: Date.now() })) Object.assign(u, old);
-  }
-  if (e.target.id === 'edit') {
-    const x = store.get(edit.id), name = edit.name.trim();
-    if (!x) { edit = null; render(); toast('이미 삭제된 항목이에요'); return; }
-    if (!name) { $('#edit [name=name]').focus(); return; }
-    if (x.done && (!edit.done || edit.done > today())) { toast(edit.done ? '완료일은 오늘까지만 고를 수 있어요' : '완료일을 골라 주세요'); return; }
-    const draft = edit;
-    edit = null;
-    if (!put({ ...x, name, memo: draft.memo.trim(), review: draft.review.trim(), done: x.done && draft.done })) { edit = draft; render(); }
-  }
+  if (e.target.id === 'edit') { saveEdit(); return; }
+  if (e.target.id !== 'add') return;
+  const u = ui[tab], raw = u.name, name = raw.trim();
+  if (!name) { $('#add input').focus(); return; }
+  if (store.all().some((x) => x.list === tab && !x.done && squash(x.name) === squash(name))) { toast('이미 목록에 있어요'); return; }
+  document.activeElement.blur();
+  Object.assign(u, { name: '', adding: false }); // 저장과 함께 화면이 다시 그려지므로 먼저 비운다
+  const id = newId();
+  if (!put({ id, list: tab, name, done: '', thumb: '', created: Date.now() })) { Object.assign(u, { name: raw, adding: true }); return; }
+  $(`[data-row="${id}"]`).scrollIntoView({ block: 'nearest' });
+  toast('추가했어요');
 });
 
 /* 아이폰에서 입력할 때 화면이 옆으로 밀리면 되돌린다 */
