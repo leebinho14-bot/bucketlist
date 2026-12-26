@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 2;
+const VERSION = 3;
 const PAGE = 5; // 처음에 보여줄 완료 항목 개수 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
@@ -22,7 +22,7 @@ function dayLabel(s) {
 }
 
 /* ---------- 상태: 입력 중인 글은 화면을 다시 그려도 남는다 ---------- */
-const newUi = () => ({ name: '', adding: false, limit: PAGE });
+const newUi = () => ({ name: '', adding: false, open: false });
 const ui = { eat: newUi(), go: newUi(), do: newUi() };
 let tab = 'eat';
 let edit = null; // 펼친 항목의 사본. finish: 완료 처리 중, photo: 새로 고른 큰 사진, busy: 저장·사진 읽는 중
@@ -72,8 +72,8 @@ function render() {
       <button type="button" class="plus" data-act="adding" aria-expanded="${u.adding}" aria-label="${u.adding ? '입력칸 닫기' : '새로 추가'}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></header>
     ${u.adding ? `<form id="add" class="card" novalidate>${field('name', T.hint, u.name)}<button class="primary">추가</button></form>` : ''}
-    ${done.length ? `<h2>완료 ${done.length}</h2><ul class="rows">${done.slice(0, u.limit).map(rowHtml).join('')}</ul>` : ''}
-    ${done.length > u.limit ? `<button type="button" class="more" data-act="more">완료 ${done.length - u.limit}개 더 보기</button>` : ''}
+    ${done.length ? `<h2>완료 ${done.length}</h2><ul class="rows">${(u.open ? done : done.slice(0, PAGE)).map(rowHtml).join('')}</ul>` : ''}
+    ${done.length > PAGE ? `<button type="button" class="more" data-act="more" aria-expanded="${u.open}">${u.open ? '접기' : `완료 ${done.length - PAGE}개 더 보기`}</button>` : ''}
     ${todo.length ? `<h2>아직 ${todo.length}</h2><ul class="rows">${todo.map(rowHtml).join('')}</ul>` : ''}
     ${mine.length ? '' : '<p class="empty">오른쪽 위 + 를 눌러 첫 번째를 적어 보세요.</p>'}
     <p class="foot">버전 ${VERSION} · 지금은 이 기기에만 저장돼요</p>`;
@@ -183,7 +183,13 @@ const ACTS = {
       });
     });
   },
-  more() { ui[tab].limit += 30; render(); },
+  more() {
+    const u = ui[tab];
+    u.open = !u.open;
+    if (!u.open) edit = null; // 접히는 항목이 펼쳐진 채 숨지 않게
+    render();
+    if (!u.open) $('.more').scrollIntoView({ block: 'nearest' });
+  },
 };
 
 async function saveEdit() {

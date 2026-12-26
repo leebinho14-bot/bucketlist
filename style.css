@@ -73,7 +73,7 @@ button:disabled { opacity: .45; }
 .two button { min-height: 48px; border-radius: 12px; background: var(--field); font-weight: 600; }
 .two .save { background: var(--accent); color: var(--on-accent); }
 .remove { display: block; width: 100%; min-height: 46px; margin-top: 4px; color: var(--sub); font-size: 15px; }
-.more { display: block; width: 100%; min-height: 48px; margin-top: 8px; color: var(--accent); font-weight: 600; }
+.more { scroll-margin: 200px 0 calc(env(safe-area-inset-bottom) + 80px); display: block; width: 100%; min-height: 48px; margin-top: 8px; color: var(--accent); font-weight: 600; }
 .empty { text-align: center; color: var(--sub); padding: 28px 12px; }
 .foot { text-align: center; color: var(--sub); font-size: 13px; margin-top: 28px; }
 
