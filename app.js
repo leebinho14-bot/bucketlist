@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 7;
+const VERSION = 8;
 const PAGE = 5; // 처음에 보여줄 완료 항목 개수 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
@@ -19,7 +19,7 @@ const squash = (s) => s.replace(/\s/g, '').toLowerCase();
 const rank = (x) => (Number.isFinite(x.pos) ? x.pos : x.created); // 아직 안 한 것의 순서: 클수록 위
 function dayLabel(s) {
   const [y, m, d] = s.split('-').map(Number);
-  return `${y === new Date().getFullYear() ? '' : `${y}년 `}${m}월 ${d}일`;
+  return `${y}년 ${m}월 ${d}일`;
 }
 
 /* ---------- 상태: 입력 중인 글은 화면을 다시 그려도 남는다 ---------- */
