@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 8;
+const VERSION = 9;
 const PAGE = 5; // 처음에 보여줄 완료 항목 개수 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
@@ -384,6 +384,10 @@ function settle(L, cancelled) {
 }
 document.addEventListener('touchmove', (e) => { if (drag && drag.lift && e.cancelable) e.preventDefault(); }, { passive: false }); // 든 채로는 화면이 넘어가지 않게
 document.addEventListener('contextmenu', (e) => { if (e.target.closest('.slide')) e.preventDefault(); });
+
+/* 버튼 테두리(초점 표시)는 키보드로 옮겨 다닐 때만 보인다. 아이폰은 창이 열릴 때 첫 버튼에도 그린다 */
+document.addEventListener('pointerdown', () => document.body.classList.add('touch'), true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Tab') document.body.classList.remove('touch'); }, true);
 
 /* 아이폰에서 입력할 때 화면이 옆으로 밀리면 되돌린다 */
 const recenter = () => { if (scrollX && (!window.visualViewport || visualViewport.scale <= 1)) scrollTo(0, scrollY); };

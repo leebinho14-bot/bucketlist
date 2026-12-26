@@ -26,6 +26,7 @@ body {
 button, input { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.touch :focus-visible { outline: 0 !important; }
 h1, h2, p { margin: 0; }
 
 main { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 140px); }
@@ -99,7 +100,7 @@ button:disabled { opacity: .45; }
 #ask { width: min(320px, calc(100% - 48px)); padding: 22px 20px 20px; border: 0; border-radius: 18px; background: var(--card); color: var(--ink); text-align: center; }
 #ask::backdrop { background: rgb(0 0 0 / .45); }
 #ask h2 { font-size: 18px; }
-#ask p { white-space: pre-line; margin: 6px 0 18px; color: var(--sub); overflow-wrap: anywhere; }
+#ask p { white-space: pre-line; word-break: keep-all; text-wrap: balance; margin: 6px 0 18px; color: var(--sub); overflow-wrap: anywhere; }
 #ask .danger { background: #c22f2f; color: #fff; }
 
 #photo { max-width: none; max-height: none; width: 100%; height: 100%; padding: 0; border: 0; background: rgb(0 0 0 / .92); }
