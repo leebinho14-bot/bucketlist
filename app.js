@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 4;
+const VERSION = 5;
 const PAGE = 5; // 처음에 보여줄 완료 항목 개수 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
@@ -122,8 +122,11 @@ function toast(text, label, onTap) {
 const FAIL = '저장하지 못했어요. 저장 공간을 확인해 주세요';
 const put = (item) => store.put(item) || (toast(FAIL), false);
 
-function askDelete(text, onYes) {
+function ask(title, text, no, yes, onYes) {
+  $('#ask-title').textContent = title;
   $('#ask-text').textContent = text;
+  $('#ask .cancel').textContent = no;
+  $('#ask .danger').textContent = yes;
   $('#ask .danger').onclick = () => { $('#ask').close(); onYes(); };
   $('#ask').showModal();
 }
@@ -155,8 +158,12 @@ const ACTS = {
     const x = store.get(id);
     if (!x) return;
     if (!x.done) { openEdit(id, true); return; }
-    if (edit && edit.id === id) edit = null;
-    if (put({ ...x, done: '' })) toast('완료를 취소했어요', '되돌리기', () => { const now = store.get(id); if (now) put({ ...now, done: x.done }); });
+    ask('완료를 취소할까요?', `${x.name}\n${dayLabel(x.done)} 완료 기록이 지워져요`, '아니요', '완료 취소', () => {
+      const now = store.get(id);
+      if (!now) return;
+      if (edit && edit.id === id) edit = null;
+      if (put({ ...now, done: '' })) toast('완료를 취소했어요', '되돌리기', () => { const y = store.get(id); if (y) put({ ...y, done: x.done }); });
+    });
   },
   edit(id) { openEdit(id, false); },
   cancel() { edit = null; render(); },
@@ -175,7 +182,7 @@ const ACTS = {
     const x = store.get(id);
     closeSwipe();
     if (!x) { edit = null; render(); return; }
-    askDelete(x.name + (x.thumb ? '\n사진도 함께 삭제돼요' : ''), async () => {
+    ask('삭제할까요?', x.name + (x.thumb ? '\n사진도 함께 삭제돼요' : ''), '취소', '삭제', async () => {
       if (edit && edit.id === id) edit = null;
       let big;
       try { big = x.thumb && await store.getPhoto(id); } catch (e) { /* 큰 사진이 없어도 삭제는 한다 */ }
