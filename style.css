@@ -51,9 +51,8 @@ header p b { color: var(--accent); }
 .primary { width: 100%; margin-top: 8px; min-height: 50px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 17px; }
 .primary:active { opacity: .8; }
 
-/* 구역 제목: 왼쪽에 글자, 오른쪽 끝까지 선 */
-main h2 { display: flex; align-items: center; gap: 12px; margin: 20px 0 14px; font-size: 15px; font-variant-numeric: tabular-nums; }
-main h2::after { content: ""; flex: 1; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--accent) 28%, var(--bg)); }
+/* 구역 제목 */
+main h2 { display: flex; margin: 20px 0 14px; font-size: 15px; font-variant-numeric: tabular-nums; }
 main h2 span { padding: 4px 16px; border-radius: 16px; background: var(--tint); color: var(--accent); }
 main .rows ~ h2.next { margin-top: 32px; }
 .rows { isolation: isolate; list-style: none; margin: 0; padding: 0; }
