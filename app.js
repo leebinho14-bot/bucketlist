@@ -1,7 +1,7 @@
 'use strict';
 
-const VERSION = 13;
-const PAGE = 5; // 처음에 보여줄 완료 항목 개수 (아직 안 한 것이 너무 밀려나지 않게)
+const VERSION = 14;
+const PAGE = 5; // 완료한 것은 묶음마다 처음에 이만큼만 보여준다 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
   eat: { title: '함께 먹고싶은 것', hint: '예: 성수동 파스타', cat: '예: 한식' },
@@ -23,7 +23,8 @@ function dayLabel(s) {
 }
 
 /* ---------- 상태: 입력 중인 글은 화면을 다시 그려도 남는다 ---------- */
-const newUi = () => ({ name: '', adding: false, open: false, kind: 'item', cat: '' }); // kind: 추가할 것이 항목(item)인지 카테고리(cat)인지
+const newUi = () => ({ name: '', adding: false, open: [], kind: 'item', cat: '' }); // open: 완료 항목을 모두 펼친 묶음의 카테고리 id (없음은 빈 값)
+// kind: 추가할 것이 항목(item)인지 카테고리(cat)인지
 const ui = { eat: newUi(), go: newUi(), do: newUi() };
 let tab = 'eat';
 let edit = null; // 펼친 항목의 사본. finish: 완료 처리 중, photo: 새로 고른 큰 사진, busy: 저장·사진 읽는 중
@@ -44,7 +45,7 @@ const newColor = () => { // 이 탭에서 가장 덜 쓴 색
   return used.indexOf(Math.min(...used));
 };
 /** 줄의 모양: 카테고리 안의 줄은 그 카테고리의 색 테두리에 들어간다 */
-const look = (x) => { const c = x && (isCat(x) ? x : !x.done && catOf(x)); return c ? `class="${isCat(x) ? 'cat' : 'in'}" data-c="${colorOf(c)}"` : `class="${x && x.done ? 'done' : ''}"`; };
+const look = (x) => { const c = x && (isCat(x) ? x : catOf(x)); return c ? `class="${isCat(x) ? 'cat' : x.done ? 'in done' : 'in'}" data-c="${colorOf(c)}"` : `class="${x && x.done ? 'done' : ''}"`; };
 const group = (list, id) => store.all().filter((x) => x.list === list && !isCat(x) && !x.done && catId(x) === id).sort(byRank);
 /** 맨 바깥 줄: 카테고리 없는 항목과 카테고리가 한데 섞여 순서를 이룬다 */
 const tops = (list) => store.all().filter((x) => x.list === list && (isCat(x) || (!x.done && !catOf(x)))).sort(byRank);
@@ -52,7 +53,7 @@ const FOLD = 'bucketlist.folded'; // 접어 둔 카테고리는 기기마다 따
 let folded = [];
 try { folded = JSON.parse(localStorage.getItem(FOLD)) || []; } catch (e) { /* 모두 펼친다 */ }
 function fold(id, on) {
-  folded = folded.filter((x) => x !== id && store.get(x));
+  folded = folded.filter((x) => x !== id && store.get(x.replace('done:', '')));
   if (on) folded.push(id);
   try { localStorage.setItem(FOLD, JSON.stringify(folded)); } catch (e) { /* 이번에만 접는다 */ }
 }
@@ -88,7 +89,7 @@ function rowHtml(x) {
     <div class="slide"><button type="button" class="check" role="checkbox" aria-checked="${!!x.done}" data-act="check" data-id="${id}" aria-label="${name} 완료">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.500l4 4 8-9"/></svg></button>
     <button type="button" class="body" data-act="edit" data-id="${id}" aria-label="${name} 고치기">
-      <b>${name}</b>${x.done ? `<small>${dayLabel(x.done)}${catOf(x) ? ` · ${esc(catOf(x).name)}` : ''}</small>` : ''}</button>
+      <b>${name}</b>${x.done ? `<small>${dayLabel(x.done)}</small>` : ''}</button>
     ${x.done && x.thumb ? `<button type="button" class="thumb" data-act="view" data-id="${id}" aria-label="${name} 사진 크게 보기"><img src="${x.thumb}" alt="" draggable="false"></button>` : ''}</div>
   </li>`;
 }
@@ -103,6 +104,23 @@ function catHtml(c) {
     <div class="slide"><button type="button" class="fold" data-act="fold" data-id="${id}" aria-expanded="${!shut}">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><b>${name}</b><i>${items.length}</i></button></div>
   </li>${shut ? '' : items.map(rowHtml).join('')}`;
+}
+
+/** 완료한 것: 카테고리 없는 것을 먼저, 그 아래에 카테고리별 카드. 묶음 안에서는 늦게 완료한 것이 위 */
+function doneHtml(done) {
+  const part = (id) => {
+    const items = done.filter((x) => catId(x) === id), open = ui[tab].open.includes(id);
+    return { items, html: (open ? items : items.slice(0, PAGE)).map(rowHtml).join(''),
+      more: items.length > PAGE ? `<button type="button" class="more" data-act="more" data-id="${esc(id)}" aria-expanded="${open}">${open ? '접기' : `${items.length - PAGE}개 더 보기`}</button>` : '' };
+  };
+  const plain = part('');
+  const cards = cats(tab).map((c) => {
+    const p = part(c.id), key = `done:${c.id}`, shut = folded.includes(key);
+    if (!p.items.length) return '';
+    return `<li ${look(c)}><div class="head"><button type="button" class="fold" data-act="fold" data-id="${esc(key)}" aria-expanded="${!shut}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><b>${esc(c.name)}</b><i>${p.items.length}</i></button></div></li>${shut ? '' : p.html + (p.more && `<li class="in" data-c="${colorOf(c)}">${p.more}</li>`)}`;
+  }).join('');
+  return `${plain.html && `<ul class="rows">${plain.html}</ul>`}${plain.more}${cards && `<ul class="rows cards">${cards}</ul>`}`;
 }
 
 /* 목록을 보여줄 수 없을 때의 화면 */
@@ -142,8 +160,7 @@ function render() {
     ${oldCard()}
     ${u.adding ? `<form id="add" class="card" novalidate><div class="kinds">${[['item', '항목'], ['cat', '카테고리']].map(([k, label]) => `<button type="button" data-act="kind" data-id="${k}" aria-pressed="${u.kind === k}">${label}</button>`).join('')}</div>
       <div class="fields">${field('name', u.kind === 'cat' ? T.cat : T.hint, u.name)}${u.kind === 'cat' ? '' : catField(u.cat)}</div><button class="primary">${u.kind === 'cat' ? '카테고리 추가' : '추가'}</button></form>` : ''}
-    ${done.length ? `<h2>완료 ${done.length}</h2><ul class="rows">${(u.open ? done : done.slice(0, PAGE)).map(rowHtml).join('')}</ul>` : ''}
-    ${done.length > PAGE ? `<button type="button" class="more" data-act="more" aria-expanded="${u.open}">${u.open ? '접기' : `완료 ${done.length - PAGE}개 더 보기`}</button>` : ''}
+    ${done.length ? `<h2>완료 ${done.length}</h2>${doneHtml(done)}` : ''}
     ${todo.length || heads.length ? `<h2>아직 ${todo.length}</h2><ul class="rows">${tops(tab).map((x) => (isCat(x) ? catHtml(x) : rowHtml(x))).join('')}</ul>` : ''}
     ${mine.length || heads.length ? '' : '<p class="empty">오른쪽 위 + 를 눌러 첫 번째를 적어 보세요.</p>'}
     <p class="foot">${navigator.onLine ? '둘이 함께 보는 목록' : '인터넷 끊김 · 연결되면 저절로 저장돼요'} · 버전 ${VERSION}<br><button type="button" data-act="logout">로그아웃</button></p>`;
@@ -296,12 +313,12 @@ const ACTS = {
       });
     });
   },
-  more() {
-    const u = ui[tab];
-    u.open = !u.open;
-    if (!u.open) edit = null; // 접히는 항목이 펼쳐진 채 숨지 않게
+  more(id) {
+    const u = ui[tab], shut = u.open.includes(id);
+    u.open = shut ? u.open.filter((x) => x !== id) : [...u.open, id];
+    if (shut) edit = null; // 접히는 항목이 펼쳐진 채 숨지 않게
     render();
-    if (!u.open) $('.more').scrollIntoView({ block: 'nearest' });
+    if (shut) $(`.more[data-id="${id}"]`).scrollIntoView({ block: 'nearest' });
   },
   reload() { location.reload(); },
   logout() {
