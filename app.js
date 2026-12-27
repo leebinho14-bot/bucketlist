@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 24;
+const VERSION = 25;
 const PAGE = 5; // 완료한 것은 묶음마다 처음에 이만큼만 보여준다 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
@@ -372,7 +372,10 @@ async function saveEdit() {
     return;
   }
   if (!d.thumb && x.thumb) store.removePhoto(d.id).catch(() => {});
-  if (d.finish) toast('완료했어요!');
+  if (d.finish) {
+    toast('완료했어요!');
+    if (closing && tab === x.list) effect.stamp({ ...now, done: d.done }, d.photo || d.thumb);
+  }
 }
 
 document.addEventListener('click', (e) => {
@@ -423,6 +426,7 @@ document.addEventListener('submit', (e) => {
   if (!put(item)) { Object.assign(u, { name: raw, adding: true }); return; }
   $(`[data-row="${id}"]`).scrollIntoView({ block: 'nearest' });
   toast(kind === 'cat' ? '카테고리를 추가했어요' : '추가했어요');
+  if (kind !== 'cat') effect.add(item);
 });
 
 /* ---------- 왼쪽으로 밀면 삭제 버튼 ---------- */
