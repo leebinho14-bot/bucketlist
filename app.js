@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 18;
+const VERSION = 19;
 const PAGE = 5; // 완료한 것은 묶음마다 처음에 이만큼만 보여준다 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
@@ -44,7 +44,7 @@ const newColor = () => { // 이 탭에서 가장 덜 쓴 색
   for (const c of cats(tab)) used[colorOf(c)]++;
   return used.indexOf(Math.min(...used));
 };
-/** 줄의 모양: 카테고리 안의 줄은 그 카테고리의 색 테두리에 들어간다 */
+/** 줄의 모양: 카테고리 안의 줄은 그 카테고리의 색을 따른다 */
 const look = (x) => { const c = x && (isCat(x) ? x : catOf(x)); return c ? `class="${isCat(x) ? 'cat' : x.done ? 'in done' : 'in'}" data-c="${colorOf(c)}"` : `class="${x && x.done ? 'done' : ''}"`; };
 const group = (list, id) => store.all().filter((x) => x.list === list && !isCat(x) && !x.done && catId(x) === id).sort(byRank);
 /** 맨 바깥 줄: 카테고리 없는 항목과 카테고리가 한데 섞여 순서를 이룬다 */
@@ -495,7 +495,6 @@ function lift(d) {
   const boxes = rows.map((u) => ({ top: u[0].offsetTop, h: u.reduce((n, r) => n + r.offsetHeight, 0) }));
   const from = rows.findIndex((u) => u[0] === li);
   const L = d.lift = { rows, boxes, from, to: from, y: d.y, start: d.y + scrollY, pull: 0, gap: cat ? 10 : 0 }; // gap: 카드 사이 간격 (style.css와 같게)
-  li.style.height = `${li.offsetHeight}px`; // 테두리가 생겨도 줄 높이가 달라지지 않게
   for (const r of rows[from]) r.classList.add('lift');
   ul.classList.add('sorting', cat ? 'block' : 'single');
   d.slide.setPointerCapture(d.id);

@@ -51,9 +51,9 @@ header p b { color: var(--accent); }
 .primary { width: 100%; margin-top: 8px; min-height: 50px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 17px; }
 .primary:active { opacity: .8; }
 
-/* 구역 제목: 라벨 옆으로 점점 작아지는 점 열 개 */
+/* 구역 제목: 라벨 옆으로 점점 작아지는 점 다섯 개 */
 main h2 { display: flex; align-items: center; gap: 12px; margin: 20px 0 14px; font-size: 15px; font-variant-numeric: tabular-nums; }
-main h2::after { content: ""; width: 125px; height: 8px; background: var(--accent); --dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='125' height='8'%3E%3Ccircle cx='4' cy='4' r='3.00' opacity='0.85'/%3E%3Ccircle cx='17' cy='4' r='2.78' opacity='0.79'/%3E%3Ccircle cx='30' cy='4' r='2.56' opacity='0.73'/%3E%3Ccircle cx='43' cy='4' r='2.33' opacity='0.67'/%3E%3Ccircle cx='56' cy='4' r='2.11' opacity='0.61'/%3E%3Ccircle cx='69' cy='4' r='1.89' opacity='0.55'/%3E%3Ccircle cx='82' cy='4' r='1.67' opacity='0.49'/%3E%3Ccircle cx='95' cy='4' r='1.44' opacity='0.43'/%3E%3Ccircle cx='108' cy='4' r='1.22' opacity='0.37'/%3E%3Ccircle cx='121' cy='4' r='1.00' opacity='0.31'/%3E%3C/svg%3E"); -webkit-mask: var(--dots) no-repeat; mask: var(--dots) no-repeat; }
+main h2::after { content: ""; width: 60px; height: 8px; background: var(--accent); --dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='8'%3E%3Ccircle cx='4' cy='4' r='3.00' opacity='0.85'/%3E%3Ccircle cx='17' cy='4' r='2.50' opacity='0.73'/%3E%3Ccircle cx='30' cy='4' r='2.00' opacity='0.61'/%3E%3Ccircle cx='43' cy='4' r='1.50' opacity='0.49'/%3E%3Ccircle cx='56' cy='4' r='1.00' opacity='0.37'/%3E%3C/svg%3E"); -webkit-mask: var(--dots) no-repeat; mask: var(--dots) no-repeat; }
 main h2 span { padding: 4px 16px; border-radius: 16px; background: var(--tint); color: var(--accent); }
 main .rows ~ h2.next { margin-top: 32px; }
 .rows { isolation: isolate; list-style: none; margin: 0; padding: 0; }
@@ -70,12 +70,9 @@ main .rows ~ h2.next { margin-top: 32px; }
 .swipe { position: absolute; inset: 0 0 0 auto; width: 84px; background: #c22f2f; color: #fff; font-weight: 700; visibility: hidden; }
 .swipe.mod { right: 84px; background: var(--c); color: var(--on-accent); }
 .open .swipe { visibility: visible; }
-/* 카테고리: 저마다 다른 색 테두리를 두른 카드. 아직 안 한 쪽(todo)은 같은 색을 옅게 */
-.rows { --edge: 38%; --fill: 17%; }
-.todo { --edge: 20%; --fill: 6%; }
-.rows .cat, .rows .in { border: 0 solid color-mix(in srgb, var(--c) var(--edge), var(--card)); border-width: 0 1px; }
-.rows .cat { border-top-width: 1px; }
-.rows .cat.z, .rows .in.z { border-bottom-width: 1px; }
+/* 카테고리: 저마다 다른 색의 카드. 아직 안 한 쪽(todo)은 같은 색을 옅게 */
+.rows { --fill: 17%; }
+.todo { --fill: 6%; }
 .cat .head { display: flex; padding-left: 6px; -webkit-user-select: none; user-select: none; }
 .todo .fold b, .todo .fold svg { opacity: .85; }
 .cat .slide, .cat .head { background: color-mix(in srgb, var(--c) var(--fill), var(--card)); color: var(--c); }
@@ -99,7 +96,7 @@ main .rows ~ h2.next { margin-top: 32px; }
 .pick option { color: var(--ink); background: var(--card); }
 .sorting li { transition: transform .18s; }
 .sorting .lift { z-index: 2; transition: none; }
-.rows.single .lift { border-radius: 16px; border-width: 1px; box-shadow: 0 6px 20px rgb(0 0 0 / .24); }
+.rows.single .lift { border-radius: 16px; box-shadow: 0 6px 20px rgb(0 0 0 / .24); }
 .sorting .lift .slide { background: color-mix(in srgb, var(--c) 11%, var(--card)); }
 .sorting .lift.cat .slide { background: color-mix(in srgb, var(--c) 26%, var(--card)); }
 @media (prefers-reduced-motion: reduce) { .slide, .sorting li { transition: none; } }
