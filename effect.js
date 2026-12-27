@@ -76,7 +76,7 @@ const effect = (() => {
   async function add(x) {
     const me = open(x, false), t = $('.tk', me), row = () => $(`[data-row="${x.id}"] .slide`);
     ENTER[x.list](t);
-    await wait(x.list === 'eat' ? 1200 : 1100);
+    await wait(x.list === 'eat' ? 2200 : 2100);
     if (box !== me) return;
     move($('.dim', me), [{ opacity: 1 }, { opacity: 0 }], 380);
     const r = row() && row().getBoundingClientRect();
