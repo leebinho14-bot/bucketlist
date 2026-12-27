@@ -3,7 +3,6 @@ const CACHE = 'bucketlist-v2';
 const FILES = ['./', 'index.html', 'style.css', 'store.js', 'app.js', 'paper.png', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 const SDK = 'https://www.gstatic.com/firebasejs/13.5.1/'; // store.js와 같게. 버전마다 내용이 바뀌지 않으므로 한 번만 받는다
 const LIBS = ['app', 'auth', 'firestore'].map((m) => `${SDK}firebase-${m}.js`);
-const FONTS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll([...FILES, ...LIBS])).then(() => self.skipWaiting()));
@@ -15,13 +14,6 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   if (LIBS.includes(e.request.url)) { e.respondWith(caches.match(e.request.url).then((hit) => hit || fetch(e.request))); return; }
-  if (FONTS.includes(new URL(e.request.url).origin)) { // 글씨체: 한 번 받은 조각은 저장해 두고 쓴다
-    e.respondWith(caches.match(e.request.url).then((hit) => hit || fetch(e.request).then((res) => {
-      if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request.url, copy))); }
-      return res;
-    })));
-    return;
-  }
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((res) => {
     if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy))); }

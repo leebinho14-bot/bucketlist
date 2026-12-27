@@ -11,7 +11,7 @@ body[data-tab="do"] { --accent: #84507a; --tint: #f1e4ec; }
 html, body { overflow-x: hidden; overflow-x: clip; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
-  font: 16px/1.45 "Nanum Gothic", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   -webkit-text-size-adjust: 100%;
 }
 button, input { font: inherit; color: inherit; }
