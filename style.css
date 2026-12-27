@@ -61,9 +61,26 @@ main h2 { margin: 20px 4px 8px; font-size: 15px; color: var(--sub); }
 .slide :focus-visible { outline-offset: -2px; }
 .swipe { position: absolute; inset: 0 0 0 auto; width: 84px; background: #c22f2f; color: #fff; font-weight: 700; visibility: hidden; }
 .open .swipe { visibility: visible; }
+.cat { scroll-margin: 20px 0 calc(env(safe-area-inset-bottom) + 80px); }
+.cat .slide { background: var(--tint); color: var(--accent); padding-right: 0; }
+.fold { flex: 1; min-width: 0; min-height: 50px; padding: 8px 0; display: flex; align-items: center; text-align: left; }
+.fold svg { flex: none; width: 50px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.fold[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.fold b { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+.fold i { flex: none; margin-left: 8px; font-style: normal; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pen { flex: none; width: 52px; display: grid; place-items: center; }
+.pen svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; }
+.cats li:not(.cat) { display: none; }
+.kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 8px; border-radius: 12px; background: var(--field); }
+.kinds button { min-height: 44px; border-radius: 9px; font-weight: 600; color: var(--sub); }
+.kinds [aria-pressed="true"] { background: var(--card); color: var(--accent); }
+.pick { padding-right: 12px; }
+.pick select { flex: 1; min-width: 0; height: 50px; padding: 0 14px; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; outline: 0; text-align: right; text-align-last: right; }
+.pick option { color: var(--ink); background: var(--card); }
 .sorting li { transition: transform .18s; }
 .sorting .lift { z-index: 2; transition: none; box-shadow: 0 4px 16px rgb(0 0 0 / .28); }
 .sorting .lift .slide { background: var(--tint); }
+.sorting .lift.cat .slide { background: var(--accent); color: var(--on-accent); }
 @media (prefers-reduced-motion: reduce) { .slide, .sorting li { transition: none; } }
 .check { flex: none; width: 50px; min-height: 60px; display: grid; place-items: center; align-self: start; }
 .check svg { width: 28px; height: 28px; border: 2px solid var(--sub); border-radius: 50%; fill: none; stroke: transparent; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }

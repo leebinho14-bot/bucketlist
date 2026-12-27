@@ -1,12 +1,12 @@
 'use strict';
 
-const VERSION = 10;
+const VERSION = 11;
 const PAGE = 5; // 처음에 보여줄 완료 항목 개수 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
-  eat: { title: '함께 먹고싶은 것', hint: '예: 성수동 파스타' },
-  go: { title: '함께 가고싶은 곳', hint: '예: 제주 비자림' },
-  do: { title: '함께 하고싶은 것', hint: '예: 한강에서 자전거 타기' },
+  eat: { title: '함께 먹고싶은 것', hint: '예: 성수동 파스타', cat: '예: 한식' },
+  go: { title: '함께 가고싶은 곳', hint: '예: 제주 비자림', cat: '예: 국내여행' },
+  do: { title: '함께 하고싶은 것', hint: '예: 한강에서 자전거 타기', cat: '예: 운동' },
 };
 
 /* ---------- 도우미 ---------- */
@@ -23,27 +23,47 @@ function dayLabel(s) {
 }
 
 /* ---------- 상태: 입력 중인 글은 화면을 다시 그려도 남는다 ---------- */
-const newUi = () => ({ name: '', adding: false, open: false });
+const newUi = () => ({ name: '', adding: false, open: false, kind: 'item', cat: '' }); // kind: 추가할 것이 항목(item)인지 카테고리(cat)인지
 const ui = { eat: newUi(), go: newUi(), do: newUi() };
 let tab = 'eat';
 let edit = null; // 펼친 항목의 사본. finish: 완료 처리 중, photo: 새로 고른 큰 사진, busy: 저장·사진 읽는 중
 
+/* ---------- 카테고리: 목록 사이의 제목 줄. 항목의 cat이 그 id를 가리킨다 ---------- */
+const byRank = (a, b) => rank(b) - rank(a);
+const isCat = (x) => x.kind === 'cat';
+const cats = (list) => store.all().filter((x) => x.list === list && isCat(x)).sort(byRank);
+/** 항목이 속한 카테고리. 없거나 지워졌으면 빈 값 */
+const catOf = (x) => { const c = x.cat && store.get(x.cat); return c && isCat(c) && c.list === x.list ? c : null; };
+const group = (list, id) => store.all().filter((x) => x.list === list && !isCat(x) && !x.done && (catOf(x) || { id: '' }).id === id).sort(byRank);
+const FOLD = 'bucketlist.folded'; // 접어 둔 카테고리는 기기마다 따로 기억한다
+let folded = [];
+try { folded = JSON.parse(localStorage.getItem(FOLD)) || []; } catch (e) { /* 모두 펼친다 */ }
+function fold(id, on) {
+  folded = folded.filter((x) => x !== id && store.get(x));
+  if (on) folded.push(id);
+  try { localStorage.setItem(FOLD, JSON.stringify(folded)); } catch (e) { /* 이번에만 접는다 */ }
+}
+
 /* ---------- 화면 ---------- */
+const catField = (value) => { // 만들어 둔 카테고리가 있을 때만 나온다
+  const list = cats(tab);
+  return list.length ? `<label class="field pick"><span>카테고리</span><select name="cat">${[{ id: '', name: '없음' }, ...list].map((c) => `<option value="${esc(c.id)}" ${c.id === value ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : '';
+};
 const field = (name, label, value) => `<label class="field"><input name="${name}" autocomplete="off" maxlength="60"
   placeholder="${esc(label)}" aria-label="${esc(label)}" value="${esc(value)}"></label>`;
 
 function editHtml() {
   const done = edit.finish || edit.done;
-  return `<li><form id="edit" class="editor" novalidate>
+  return `<li class="${edit.kind === 'cat' ? 'cat' : ''}"><form id="edit" class="editor" novalidate>
     ${edit.finish ? `<h3>${esc(edit.name)}</h3>` : ''}
-    <div class="fields">${edit.finish ? '' : field('name', '이름', edit.name)}${done ? `
+    <div class="fields">${edit.finish ? '' : field('name', '이름', edit.name) + (edit.kind === 'cat' ? '' : catField(edit.cat))}${done ? `
       <label class="field when"><span>완료일</span><input type="date" name="done" value="${edit.done}" max="${today()}" aria-label="완료일"></label>
       <div class="field shot">${edit.thumb ? `<img src="${edit.thumb}" alt="고른 사진">` : ''}
         <button type="button" data-act="pick">${edit.busy === 'photo' ? '사진 읽는 중…' : edit.thumb ? '사진 바꾸기' : '사진 넣기 (선택)'}</button>
         ${edit.thumb ? '<button type="button" class="drop" data-act="drop">빼기</button>' : ''}</div>
       <input type="file" id="file" accept="image/*" hidden>` : ''}</div>
     <div class="two"><button type="button" data-act="cancel">취소</button><button class="save" ${edit.busy ? 'disabled' : ''}>${edit.finish ? '완료' : '저장'}</button></div>
-    ${edit.finish ? '' : '<button type="button" class="remove" data-act="del">이 항목 삭제</button>'}
+    ${edit.finish ? '' : `<button type="button" class="remove" data-act="del">${edit.kind === 'cat' ? '이 카테고리 삭제' : '이 항목 삭제'}</button>`}
   </form></li>`;
 }
 
@@ -55,9 +75,22 @@ function rowHtml(x) {
     <div class="slide"><button type="button" class="check" role="checkbox" aria-checked="${!!x.done}" data-act="check" data-id="${id}" aria-label="${name} 완료">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.500l4 4 8-9"/></svg></button>
     <button type="button" class="body" data-act="edit" data-id="${id}" aria-label="${name} 고치기">
-      <b>${name}</b>${x.done ? `<small>${dayLabel(x.done)}</small>` : ''}</button>
+      <b>${name}</b>${x.done ? `<small>${dayLabel(x.done)}${catOf(x) ? ` · ${esc(catOf(x).name)}` : ''}</small>` : ''}</button>
     ${x.done && x.thumb ? `<button type="button" class="thumb" data-act="view" data-id="${id}" aria-label="${name} 사진 크게 보기"><img src="${x.thumb}" alt="" draggable="false"></button>` : ''}</div>
   </li>`;
+}
+
+function catHtml(c) {
+  const items = group(tab, c.id), shut = folded.includes(c.id);
+  if (edit && edit.id === c.id) return editHtml() + (shut ? '' : items.map(rowHtml).join(''));
+  const id = esc(c.id), name = esc(c.name);
+  return `<li class="cat" data-row="${id}">
+    <button type="button" class="swipe" data-act="del" data-id="${id}" aria-label="${name} 카테고리 삭제">삭제</button>
+    <div class="slide"><button type="button" class="fold" data-act="fold" data-id="${id}" aria-expanded="${!shut}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><b>${name}</b><i>${items.length}</i></button>
+    <button type="button" class="pen" data-act="edit" data-id="${id}" aria-label="${name} 카테고리 고치기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19z"/></svg></button></div>
+  </li>${shut ? '' : items.map(rowHtml).join('')}`;
 }
 
 /* 목록을 보여줄 수 없을 때의 화면 */
@@ -83,8 +116,8 @@ function render() {
   }
   swiped = drag = null; // 줄을 새로 그리므로 밀린 상태도 사라진다
   const T = TABS[tab], u = ui[tab];
-  const mine = store.all().filter((x) => x.list === tab);
-  const todo = mine.filter((x) => !x.done).sort((a, b) => rank(b) - rank(a));
+  const mine = store.all().filter((x) => x.list === tab && !isCat(x)), heads = cats(tab);
+  const todo = mine.filter((x) => !x.done);
   const done = mine.filter((x) => x.done).sort((a, b) => (a.done < b.done ? 1 : a.done > b.done ? -1 : b.created - a.created));
   document.body.dataset.tab = tab;
   for (const b of document.querySelectorAll('.tabs button')) {
@@ -95,11 +128,12 @@ function render() {
       <button type="button" class="plus" data-act="adding" aria-expanded="${u.adding}" aria-label="${u.adding ? '입력칸 닫기' : '새로 추가'}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></header>
     ${oldCard()}
-    ${u.adding ? `<form id="add" class="card" novalidate>${field('name', T.hint, u.name)}<button class="primary">추가</button></form>` : ''}
+    ${u.adding ? `<form id="add" class="card" novalidate><div class="kinds">${[['item', '항목'], ['cat', '카테고리']].map(([k, label]) => `<button type="button" data-act="kind" data-id="${k}" aria-pressed="${u.kind === k}">${label}</button>`).join('')}</div>
+      <div class="fields">${field('name', u.kind === 'cat' ? T.cat : T.hint, u.name)}${u.kind === 'cat' ? '' : catField(u.cat)}</div><button class="primary">${u.kind === 'cat' ? '카테고리 추가' : '추가'}</button></form>` : ''}
     ${done.length ? `<h2>완료 ${done.length}</h2><ul class="rows">${(u.open ? done : done.slice(0, PAGE)).map(rowHtml).join('')}</ul>` : ''}
     ${done.length > PAGE ? `<button type="button" class="more" data-act="more" aria-expanded="${u.open}">${u.open ? '접기' : `완료 ${done.length - PAGE}개 더 보기`}</button>` : ''}
-    ${todo.length ? `<h2>아직 ${todo.length}</h2><ul class="rows">${todo.map(rowHtml).join('')}</ul>` : ''}
-    ${mine.length ? '' : '<p class="empty">오른쪽 위 + 를 눌러 첫 번째를 적어 보세요.</p>'}
+    ${todo.length || heads.length ? `<h2>아직 ${todo.length}</h2><ul class="rows">${group(tab, '').map(rowHtml).join('')}${heads.map(catHtml).join('')}</ul>` : ''}
+    ${mine.length || heads.length ? '' : '<p class="empty">오른쪽 위 + 를 눌러 첫 번째를 적어 보세요.</p>'}
     <p class="foot">${navigator.onLine ? '둘이 함께 보는 목록' : '인터넷 끊김 · 연결되면 저절로 저장돼요'} · 버전 ${VERSION}<br><button type="button" data-act="logout">로그아웃</button></p>`;
 }
 let moving = false;
@@ -112,7 +146,7 @@ function oldCard() {
 let waiting = 0, pressing = false, pressEnd = 0;
 function refresh() {
   clearTimeout(waiting);
-  const typing = document.activeElement.matches('#app input');
+  const typing = document.activeElement.matches('#app input, #app select');
   if (shown === 'ready' && store.status() === 'ready' && (drag || pressing || typing || Date.now() - pressEnd < 400)) { waiting = setTimeout(refresh, 300); return; }
   render();
 }
@@ -181,7 +215,7 @@ function openEdit(id, finish) {
   const x = store.get(id);
   if (!x) return;
   tab = x.list;
-  edit = { id, name: x.name, done: x.done || (finish ? today() : ''), thumb: x.thumb || '', photo: null, finish, busy: '' };
+  edit = { id, kind: x.kind, cat: (catOf(x) || { id: '' }).id, name: x.name, done: x.done || (finish ? today() : ''), thumb: x.thumb || '', photo: null, finish, busy: '' };
   render();
   $('#edit').scrollIntoView({ block: 'nearest' });
 }
@@ -193,6 +227,8 @@ const ACTS = {
     render();
     if (u.adding) { scrollTo(0, 0); $('#add input').focus(); }
   },
+  kind(k) { ui[tab].kind = k; render(); $('#add input').focus(); },
+  fold(id) { fold(id, !folded.includes(id)); render(); },
   check(id) {
     const x = store.get(id);
     if (!x) return;
@@ -221,6 +257,15 @@ const ACTS = {
     const x = store.get(id);
     closeSwipe();
     if (!x) { edit = null; render(); return; }
+    if (isCat(x)) {
+      const n = group(x.list, id).length;
+      ask('카테고리를 삭제할까요?', x.name + (n ? `\n안에 있는 ${n}개는 지워지지 않고 카테고리 없이 남아요` : ''), '취소', '삭제', () => {
+        if (edit && edit.id === id) edit = null;
+        store.remove(id);
+        toast('카테고리를 삭제했어요', '되돌리기', () => put(x)); // 항목이 id를 그대로 가지고 있어 함께 돌아온다
+      });
+      return;
+    }
     ask('삭제할까요?', x.name + (x.thumb ? '\n사진도 함께 삭제돼요' : ''), '취소', '삭제', async () => {
       if (edit && edit.id === id) edit = null;
       let big;
@@ -285,7 +330,8 @@ async function saveEdit() {
   } catch (e) { d.busy = ''; toast('사진을 저장하지 못했어요. 저장 공간을 확인해 주세요'); return; }
   const closing = edit === d;
   if (closing) edit = null;
-  if (!put({ ...(store.get(d.id) || x), name, done: d.done, thumb: d.thumb })) {
+  const now = store.get(d.id) || x;
+  if (!put(isCat(x) ? { ...now, name } : { ...now, name, done: d.done, thumb: d.thumb, ...(d.finish || d.cat === (catOf(now) || { id: '' }).id ? {} : { cat: d.cat }) })) {
     d.busy = '';
     if (closing) { edit = d; render(); }
     return;
@@ -313,6 +359,7 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('change', async (e) => {
+  if (e.target.matches('select')) { e.target.blur(); return; }
   if (e.target.id !== 'file' || !e.target.files[0]) return;
   const d = edit, file = e.target.files[0];
   d.busy = 'photo';
@@ -327,15 +374,20 @@ document.addEventListener('submit', (e) => {
   if (e.target.id === 'login') { login(e.target); return; }
   if (e.target.id === 'edit') { saveEdit(); return; }
   if (e.target.id !== 'add') return;
-  const u = ui[tab], raw = u.name, name = raw.trim();
+  const u = ui[tab], raw = u.name, name = raw.trim(), kind = u.kind;
   if (!name) { $('#add input').focus(); return; }
-  if (store.all().some((x) => x.list === tab && !x.done && squash(x.name) === squash(name))) { toast('이미 목록에 있어요'); return; }
+  if (store.all().some((x) => x.list === tab && !x.done && isCat(x) === (kind === 'cat') && squash(x.name) === squash(name))) { toast('이미 목록에 있어요'); return; }
   document.activeElement.blur();
   Object.assign(u, { name: '', adding: false }); // 저장과 함께 화면이 다시 그려지므로 먼저 비운다
-  const id = newId();
-  if (!put({ id, list: tab, name, done: '', thumb: '', created: Date.now() })) { Object.assign(u, { name: raw, adding: true }); return; }
+  const id = newId(), item = { id, list: tab, name, done: '', thumb: '', created: Date.now() };
+  if (kind === 'cat') { // 새 카테고리는 맨 아래에. 이어서 추가할 항목은 이 카테고리로
+    const last = cats(tab).pop();
+    Object.assign(item, { kind }, last && { pos: rank(last) - 1000 });
+    Object.assign(u, { kind: 'item', cat: id });
+  } else if (cats(tab).some((c) => c.id === u.cat)) { item.cat = u.cat; fold(u.cat, false); }
+  if (!put(item)) { Object.assign(u, { name: raw, adding: true }); return; }
   $(`[data-row="${id}"]`).scrollIntoView({ block: 'nearest' });
-  toast('추가했어요');
+  toast(kind === 'cat' ? '카테고리를 추가했어요' : '추가했어요');
 });
 
 /* ---------- 왼쪽으로 밀면 삭제 버튼 ---------- */
@@ -401,11 +453,13 @@ const HOLD = 500; // 꾹 누르는 시간(밀리초)
 function lift(d) {
   const { li } = d;
   if (li.classList.contains('done')) { d.lift = { y: d.y }; toast('완료한 것은 완료일 순서로 보여요'); return; }
-  const rows = [...li.parentElement.children];
+  const ul = li.parentElement, cat = li.classList.contains('cat');
+  if (cat) { ul.classList.add('cats'); li.scrollIntoView({ block: 'nearest' }); } // 카테고리를 옮길 때는 카테고리만 보인다
+  const rows = [...ul.children].filter((r) => !cat || r.classList.contains('cat'));
   const boxes = rows.map((r) => ({ top: r.offsetTop, h: r.offsetHeight }));
-  const L = d.lift = { rows, boxes, from: rows.indexOf(li), to: rows.indexOf(li), y: d.y, start: d.y + scrollY };
+  const L = d.lift = { rows, boxes, from: rows.indexOf(li), to: rows.indexOf(li), y: d.y, start: (cat ? li.getBoundingClientRect().top + li.offsetHeight / 2 : d.y) + scrollY };
   li.classList.add('lift');
-  li.parentElement.classList.add('sorting');
+  ul.classList.add('sorting');
   d.slide.setPointerCapture(d.id);
   if (navigator.vibrate) navigator.vibrate(15);
   const frame = () => {
@@ -435,19 +489,25 @@ function follow(L) {
 function settle(L, cancelled) {
   if (!L.rows) return;
   if (!cancelled) follow(L);
-  if (cancelled || L.to === L.from) { render(); return; }
   const ids = L.rows.map((r) => r.dataset.row || edit.id); // 펼쳐진 줄에는 data-row가 없다
   const [id] = ids.splice(L.from, 1);
-  ids.splice(L.to, 0, id);
-  const at = (i) => { const x = store.get(ids[i]); return x && rank(x); };
-  const up = at(L.to - 1), down = at(L.to + 1);
-  const pos = up === undefined ? down + 1 : down === undefined ? up - 1000 : (up + down) / 2;
-  if ((up === undefined || pos < up) && (down === undefined || pos > down)) {
-    if (!put({ ...store.get(id), pos })) render();
-    return;
+  const x = store.get(id);
+  if (cancelled || L.to === L.from || !x) render();
+  else if (isCat(x)) place(x, cats(tab).filter((c) => c.id !== id), L.to);
+  else { // 놓은 자리 바로 위의 카테고리에 들어간다
+    const above = ids.slice(0, L.to).map((v) => store.get(v)).filter(Boolean);
+    const cat = (above.filter(isCat).pop() || { id: '' }).id, peers = group(tab, cat).filter((y) => y.id !== id), up = above.pop();
+    place({ ...x, cat }, peers, up ? peers.findIndex((y) => y.id === up.id) + 1 : 0);
   }
-  const top = Math.max(...ids.map((v, i) => at(i))); // 사이에 넣을 틈이 없으면 전체에 번호를 새로 매긴다
-  if (!ids.every((v, i) => put({ ...store.get(v), pos: top - i * 1000 }))) render();
+  if (x && isCat(x)) $(`[data-row="${id}"]`).scrollIntoView({ block: 'nearest' });
+}
+/** x를 peers의 i번째 자리에 넣는다 */
+function place(x, peers, i) {
+  const up = peers[i - 1], down = peers[i];
+  const pos = up && down ? (rank(up) + rank(down)) / 2 : up ? rank(up) - 1000 : down ? rank(down) + 1 : rank(x);
+  if ((!up || pos < rank(up)) && (!down || pos > rank(down))) { put({ ...x, pos }); return; }
+  const all = [...peers.slice(0, i), x, ...peers.slice(i)], top = Math.max(...all.map(rank)); // 사이에 넣을 틈이 없으면 번호를 새로 매긴다
+  all.forEach((y, n) => put({ ...y, pos: top - n * 1000 }));
 }
 document.addEventListener('touchmove', (e) => { if (drag && drag.lift && e.cancelable) e.preventDefault(); }, { passive: false }); // 든 채로는 화면이 넘어가지 않게
 document.addEventListener('contextmenu', (e) => { if (e.target.closest('.slide')) e.preventDefault(); });

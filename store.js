@@ -2,7 +2,8 @@
 
 /* 저장소. 화면(app.js)은 여기 있는 함수만 쓴다.
    목록은 Firebase(Firestore)에 두고 로그인한 두 사람이 실시간으로 함께 본다. 누가 볼 수 있는지는 서버의 보안 규칙이 정한다.
-   items/{id}: {id, list: 'eat'|'go'|'do', name, done: 'YYYY-MM-DD'|'', thumb: 작은 사진|'', created: 밀리초, pos: 옮긴 순서(없으면 created)}
+   items/{id}: {id, list: 'eat'|'go'|'do', name, done: 'YYYY-MM-DD'|'', thumb: 작은 사진|'', created: 밀리초, pos: 옮긴 순서(없으면 created), cat: 속한 카테고리의 id}
+   카테고리도 같은 곳에 kind: 'cat'으로 둔다. 완료와 사진은 없다
    photos/{id}: {data: 큰 사진} */
 const store = (() => {
   const SDK = 'https://www.gstatic.com/firebasejs/13.5.1/'; // 바꾸면 sw.js도 함께 바꾼다
