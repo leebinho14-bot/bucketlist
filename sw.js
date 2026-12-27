@@ -1,6 +1,6 @@
 // 온라인이면 최신 파일을, 오프라인이면 저장해 둔 파일을 사용
 const CACHE = 'bucketlist-v2';
-const FILES = ['./', 'index.html', 'style.css', 'store.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const FILES = ['./', 'index.html', 'style.css', 'store.js', 'app.js', 'paper.png', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 const SDK = 'https://www.gstatic.com/firebasejs/13.5.1/'; // store.js와 같게. 버전마다 내용이 바뀌지 않으므로 한 번만 받는다
 const LIBS = ['app', 'auth', 'firestore'].map((m) => `${SDK}firebase-${m}.js`);
 

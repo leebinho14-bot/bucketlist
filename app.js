@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 19;
+const VERSION = 20;
 const PAGE = 5; // 완료한 것은 묶음마다 처음에 이만큼만 보여준다 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
