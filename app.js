@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 12;
+const VERSION = 13;
 const PAGE = 5; // 처음에 보여줄 완료 항목 개수 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
@@ -35,7 +35,16 @@ const cats = (list) => store.all().filter((x) => x.list === list && isCat(x)).so
 /** 항목이 속한 카테고리. 없거나 지워졌으면 빈 값 */
 const catOf = (x) => { const c = x.cat && store.get(x.cat); return c && isCat(c) && c.list === x.list ? c : null; };
 const catId = (x) => (catOf(x) || { id: '' }).id;
-const inside = (x) => (x && !x.done && catOf(x) ? 'in' : ''); // 카테고리 안의 줄은 들여 쓴다
+/** 카테고리의 색 번호 (색은 style.css). 색이 정해지기 전에 만든 것은 만든 순서대로 */
+const COLORS = 8;
+const colorOf = (c) => (Number.isInteger(c.color) ? c.color : cats(c.list).sort((a, b) => a.created - b.created).findIndex((x) => x.id === c.id)) % COLORS;
+const newColor = () => { // 이 탭에서 가장 덜 쓴 색
+  const used = Array(COLORS).fill(0);
+  for (const c of cats(tab)) used[colorOf(c)]++;
+  return used.indexOf(Math.min(...used));
+};
+/** 줄의 모양: 카테고리 안의 줄은 그 카테고리의 색 테두리에 들어간다 */
+const look = (x) => { const c = x && (isCat(x) ? x : !x.done && catOf(x)); return c ? `class="${isCat(x) ? 'cat' : 'in'}" data-c="${colorOf(c)}"` : `class="${x && x.done ? 'done' : ''}"`; };
 const group = (list, id) => store.all().filter((x) => x.list === list && !isCat(x) && !x.done && catId(x) === id).sort(byRank);
 /** 맨 바깥 줄: 카테고리 없는 항목과 카테고리가 한데 섞여 순서를 이룬다 */
 const tops = (list) => store.all().filter((x) => x.list === list && (isCat(x) || (!x.done && !catOf(x)))).sort(byRank);
@@ -58,7 +67,7 @@ const field = (name, label, value) => `<label class="field"><input name="${name}
 
 function editHtml() {
   const done = edit.finish || edit.done;
-  return `<li class="${edit.kind === 'cat' ? 'cat' : inside(store.get(edit.id))}"><form id="edit" class="editor" novalidate>
+  return `<li ${look(store.get(edit.id))}><form id="edit" class="editor" novalidate>
     ${edit.finish ? `<h3>${esc(edit.name)}</h3>` : ''}
     <div class="fields">${edit.finish ? '' : field('name', '이름', edit.name) + (edit.kind === 'cat' ? '' : catField(edit.cat))}${done ? `
       <label class="field when"><span>완료일</span><input type="date" name="done" value="${edit.done}" max="${today()}" aria-label="완료일"></label>
@@ -74,7 +83,7 @@ function editHtml() {
 function rowHtml(x) {
   if (edit && edit.id === x.id) return editHtml();
   const id = esc(x.id), name = esc(x.name);
-  return `<li class="${x.done ? 'done' : inside(x)}" data-row="${id}">
+  return `<li ${look(x)} data-row="${id}">
     <button type="button" class="swipe" data-act="del" data-id="${id}" aria-label="${name} 삭제">삭제</button>
     <div class="slide"><button type="button" class="check" role="checkbox" aria-checked="${!!x.done}" data-act="check" data-id="${id}" aria-label="${name} 완료">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.500l4 4 8-9"/></svg></button>
@@ -88,7 +97,7 @@ function catHtml(c) {
   const items = group(tab, c.id), shut = folded.includes(c.id);
   if (edit && edit.id === c.id) return editHtml() + (shut ? '' : items.map(rowHtml).join(''));
   const id = esc(c.id), name = esc(c.name);
-  return `<li class="cat" data-row="${id}">
+  return `<li ${look(c)} data-row="${id}">
     <button type="button" class="swipe" data-act="del" data-id="${id}" aria-label="${name} 카테고리 삭제">삭제</button>
     <button type="button" class="swipe mod" data-act="edit" data-id="${id}" aria-label="${name} 카테고리 편집">편집</button>
     <div class="slide"><button type="button" class="fold" data-act="fold" data-id="${id}" aria-expanded="${!shut}">
@@ -138,6 +147,12 @@ function render() {
     ${todo.length || heads.length ? `<h2>아직 ${todo.length}</h2><ul class="rows">${tops(tab).map((x) => (isCat(x) ? catHtml(x) : rowHtml(x))).join('')}</ul>` : ''}
     ${mine.length || heads.length ? '' : '<p class="empty">오른쪽 위 + 를 눌러 첫 번째를 적어 보세요.</p>'}
     <p class="foot">${navigator.onLine ? '둘이 함께 보는 목록' : '인터넷 끊김 · 연결되면 저절로 저장돼요'} · 버전 ${VERSION}<br><button type="button" data-act="logout">로그아웃</button></p>`;
+  // 이어진 줄들을 한 장의 카드로: 시작 줄(a)과 끝 줄(z)만 모서리가 둥글다
+  for (const li of document.querySelectorAll('.rows > li')) {
+    const kind = (y) => (!y ? '' : y.matches('.cat, .in') ? 'box' : 'plain'), next = li.nextElementSibling, prev = li.previousElementSibling;
+    li.classList.toggle('a', li.matches('.cat') || kind(prev) !== kind(li));
+    li.classList.toggle('z', kind(next) !== kind(li) || next.matches('.cat'));
+  }
 }
 let moving = false;
 function oldCard() {
@@ -385,7 +400,7 @@ document.addEventListener('submit', (e) => {
   const id = newId(), item = { id, list: tab, name, done: '', thumb: '', created: Date.now() };
   if (kind === 'cat') { // 새 카테고리는 맨 아래에. 이어서 추가할 항목은 이 카테고리로
     const last = tops(tab).pop();
-    Object.assign(item, { kind }, last && { pos: rank(last) - 1000 });
+    Object.assign(item, { kind, color: newColor() }, last && { pos: rank(last) - 1000 });
     Object.assign(u, { kind: 'item', cat: id });
   } else if (cats(tab).some((c) => c.id === u.cat)) { item.cat = u.cat; fold(u.cat, false); }
   if (!put(item)) { Object.assign(u, { name: raw, adding: true }); return; }
@@ -462,7 +477,8 @@ function lift(d) {
   for (const r of ul.children) if (cat && r.classList.contains('in')) rows[rows.length - 1].push(r); else rows.push([r]);
   const boxes = rows.map((u) => ({ top: u[0].offsetTop, h: u.reduce((n, r) => n + r.offsetHeight, 0) }));
   const from = rows.findIndex((u) => u[0] === li);
-  const L = d.lift = { rows, boxes, from, to: from, y: d.y, start: d.y + scrollY, pull: 0 };
+  const L = d.lift = { rows, boxes, from, to: from, y: d.y, start: d.y + scrollY, pull: 0, gap: cat ? 10 : 0 }; // gap: 카드 사이 간격 (style.css와 같게)
+  li.style.height = `${li.offsetHeight}px`; // 테두리가 생겨도 줄 높이가 달라지지 않게
   for (const r of rows[from]) r.classList.add('lift');
   ul.classList.add('sorting', cat ? 'block' : 'single');
   d.slide.setPointerCapture(d.id);
@@ -490,10 +506,14 @@ function follow(L) {
     const mid = boxes[i].top + boxes[i].h / 2;
     const move = i < from && me.top + dy < mid ? 1 : i > from && me.top + me.h + dy > mid ? -1 : 0;
     L.to -= move;
-    shift(u, move * me.h);
+    shift(u, move * (me.h + L.gap));
   });
   const t = landing(L);
-  if (t && !isCat(t.x)) rows[from][0].classList.toggle('in', !!t.cat); // 놓으면 카테고리 안인지 미리 보여준다
+  if (t && !isCat(t.x)) { // 놓으면 들어갈 카테고리의 색을 미리 입힌다
+    const li = rows[from][0], c = t.cat && store.get(t.cat);
+    li.classList.toggle('in', !!c);
+    if (c) li.dataset.c = colorOf(c); else delete li.dataset.c;
+  }
 }
 /** 지금 놓으면 어디에 들어가는지: 든 것 x, 바로 윗줄 up, 들어갈 카테고리 cat */
 function landing(L) {
