@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 14;
+const VERSION = 15;
 const PAGE = 5; // 완료한 것은 묶음마다 처음에 이만큼만 보여준다 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
@@ -160,8 +160,8 @@ function render() {
     ${oldCard()}
     ${u.adding ? `<form id="add" class="card" novalidate><div class="kinds">${[['item', '항목'], ['cat', '카테고리']].map(([k, label]) => `<button type="button" data-act="kind" data-id="${k}" aria-pressed="${u.kind === k}">${label}</button>`).join('')}</div>
       <div class="fields">${field('name', u.kind === 'cat' ? T.cat : T.hint, u.name)}${u.kind === 'cat' ? '' : catField(u.cat)}</div><button class="primary">${u.kind === 'cat' ? '카테고리 추가' : '추가'}</button></form>` : ''}
-    ${done.length ? `<h2>완료 ${done.length}</h2>${doneHtml(done)}` : ''}
-    ${todo.length || heads.length ? `<h2>아직 ${todo.length}</h2><ul class="rows">${tops(tab).map((x) => (isCat(x) ? catHtml(x) : rowHtml(x))).join('')}</ul>` : ''}
+    ${done.length ? `<h2><span>완료 ${done.length}</span></h2>${doneHtml(done)}` : ''}
+    ${todo.length || heads.length ? `<h2 class="next"><span>앞으로 ${todo.length}</span></h2><ul class="rows todo">${tops(tab).map((x) => (isCat(x) ? catHtml(x) : rowHtml(x))).join('')}</ul>` : ''}
     ${mine.length || heads.length ? '' : '<p class="empty">오른쪽 위 + 를 눌러 첫 번째를 적어 보세요.</p>'}
     <p class="foot">${navigator.onLine ? '둘이 함께 보는 목록' : '인터넷 끊김 · 연결되면 저절로 저장돼요'} · 버전 ${VERSION}<br><button type="button" data-act="logout">로그아웃</button></p>`;
   // 이어진 줄들을 한 장의 카드로: 시작 줄(a)과 끝 줄(z)만 모서리가 둥글다

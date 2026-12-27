@@ -51,7 +51,11 @@ header p b { color: var(--accent); }
 .primary { width: 100%; margin-top: 8px; min-height: 50px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 17px; }
 .primary:active { opacity: .8; }
 
-main h2 { margin: 20px 4px 8px; font-size: 15px; color: var(--sub); }
+/* 구역 제목: 선 가운데에 글자 */
+main h2 { display: flex; align-items: center; gap: 12px; margin: 20px 0 14px; font-size: 15px; font-variant-numeric: tabular-nums; }
+main h2::before, main h2::after { content: ""; flex: 1; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--accent) 28%, var(--bg)); }
+main h2 span { padding: 4px 16px; border-radius: 16px; background: var(--tint); color: var(--accent); }
+main .rows ~ h2.next { margin-top: 32px; }
 .rows { isolation: isolate; list-style: none; margin: 0; padding: 0; }
 .rows li { position: relative; overflow: hidden; background: var(--card); --c: var(--accent); }
 .rows .a { border-top-left-radius: 16px; border-top-right-radius: 16px; }
@@ -66,12 +70,15 @@ main h2 { margin: 20px 4px 8px; font-size: 15px; color: var(--sub); }
 .swipe { position: absolute; inset: 0 0 0 auto; width: 84px; background: #c22f2f; color: #fff; font-weight: 700; visibility: hidden; }
 .swipe.mod { right: 84px; background: var(--c); color: var(--on-accent); }
 .open .swipe { visibility: visible; }
-/* 카테고리: 저마다 다른 색 테두리를 두른 카드 */
-.rows .cat, .rows .in { border: 0 solid color-mix(in srgb, var(--c) 55%, var(--card)); border-width: 0 1.5px; }
+/* 카테고리: 저마다 다른 색 테두리를 두른 카드. 아직 안 한 쪽(todo)은 같은 색을 옅게 */
+.rows { --edge: 70%; --fill: 17%; }
+.todo { --edge: 32%; --fill: 6%; }
+.rows .cat, .rows .in { border: 0 solid color-mix(in srgb, var(--c) var(--edge), var(--card)); border-width: 0 1.5px; }
 .rows .cat { border-top-width: 1.5px; }
 .rows .cat.z, .rows .in.z { border-bottom-width: 1.5px; }
 .cat .head { display: flex; padding-left: 6px; -webkit-user-select: none; user-select: none; }
-.cat .slide, .cat .head { background: color-mix(in srgb, var(--c) 11%, var(--card)); color: var(--c); }
+.todo .fold b, .todo .fold svg { opacity: .85; }
+.cat .slide, .cat .head { background: color-mix(in srgb, var(--c) var(--fill), var(--card)); color: var(--c); }
 [data-c="0"] { --c: #2a68ab !important; } [data-c="1"] { --c: #c04f32 !important; } [data-c="2"] { --c: #2f7a49 !important; } [data-c="3"] { --c: #7d4ea3 !important; }
 [data-c="4"] { --c: #8f6108 !important; } [data-c="5"] { --c: #147a81 !important; } [data-c="6"] { --c: #b43f73 !important; } [data-c="7"] { --c: #586678 !important; }
 @media (prefers-color-scheme: dark) {
@@ -83,7 +90,7 @@ main h2 { margin: 20px 4px 8px; font-size: 15px; color: var(--sub); }
 .fold svg { flex: none; width: 50px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
 .fold[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .fold b { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
-.fold i { flex: none; margin-left: 8px; min-width: 24px; padding: 1px 8px; border-radius: 12px; text-align: center; background: color-mix(in srgb, var(--c) 16%, var(--card)); font-style: normal; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fold i { flex: none; margin-left: 8px; min-width: 24px; padding: 1px 8px; border-radius: 12px; text-align: center; background: color-mix(in srgb, var(--c) calc(var(--fill) + 7%), var(--card)); font-style: normal; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 8px; border-radius: 12px; background: var(--field); }
 .kinds button { min-height: 44px; border-radius: 9px; font-weight: 600; color: var(--sub); }
 .kinds [aria-pressed="true"] { background: var(--card); color: var(--accent); }
