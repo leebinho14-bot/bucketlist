@@ -1,9 +1,11 @@
 // 온라인이면 최신 파일을, 오프라인이면 저장해 둔 파일을 사용
-const CACHE = 'bucketlist-v1';
+const CACHE = 'bucketlist-v2';
 const FILES = ['./', 'index.html', 'style.css', 'store.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const SDK = 'https://www.gstatic.com/firebasejs/13.5.1/'; // store.js와 같게. 버전마다 내용이 바뀌지 않으므로 한 번만 받는다
+const LIBS = ['app', 'auth', 'firestore'].map((m) => `${SDK}firebase-${m}.js`);
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([...FILES, ...LIBS])).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
@@ -11,6 +13,7 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
+  if (LIBS.includes(e.request.url)) { e.respondWith(caches.match(e.request.url).then((hit) => hit || fetch(e.request))); return; }
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((res) => {
     if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy))); }

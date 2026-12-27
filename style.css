@@ -87,6 +87,9 @@ button:disabled { opacity: .45; }
 .remove { display: block; width: 100%; min-height: 46px; margin-top: 4px; color: var(--danger); font-weight: 600; font-size: 15px; }
 .more { scroll-margin: 200px 0 calc(env(safe-area-inset-bottom) + 80px); display: block; width: 100%; min-height: 48px; margin-top: 8px; color: var(--accent); font-weight: 600; }
 .empty { text-align: center; color: var(--sub); padding: 28px 12px; }
+.foot button { min-height: 44px; padding: 0 16px; text-decoration: underline; }
+.gate .tabs { display: none; }
+#login p, .old p { margin: 4px 4px 12px; }
 .foot { text-align: center; color: var(--sub); font-size: 13px; margin-top: 28px; }
 
 .tabs {

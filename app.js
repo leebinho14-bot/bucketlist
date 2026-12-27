@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = 9;
+const VERSION = 10;
 const PAGE = 5; // 처음에 보여줄 완료 항목 개수 (아직 안 한 것이 너무 밀려나지 않게)
 
 const TABS = {
@@ -60,7 +60,27 @@ function rowHtml(x) {
   </li>`;
 }
 
+/* 목록을 보여줄 수 없을 때의 화면 */
+const GATES = {
+  loading: () => `<p class="empty">${navigator.onLine ? '불러오는 중…' : '인터넷에 연결되면 불러올게요'}</p>`,
+  out: () => `<form id="login" class="card" novalidate><p>처음 한 번만 로그인하면 돼요.</p>
+    <div class="fields"><label class="field"><input type="email" name="email" autocomplete="username" autocapitalize="none" placeholder="이메일" aria-label="이메일"></label>
+    <label class="field"><input type="password" name="password" autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호"></label></div>
+    <button class="primary">로그인</button></form>`,
+  denied: () => `<p class="empty">이 계정으로는 목록을 볼 수 없어요.</p><button type="button" class="more" data-act="reload">다시 시도</button><button type="button" class="more" data-act="logout">다른 계정으로 로그인</button>`,
+  broken: () => `<p class="empty">연결하지 못했어요. 인터넷을 확인해 주세요.</p><button type="button" class="more" data-act="reload">다시 시도</button>`,
+};
+let shown = '';
+
 function render() {
+  shown = store.status();
+  document.body.classList.toggle('gate', shown !== 'ready');
+  if (shown !== 'ready') {
+    swiped = drag = null;
+    document.body.dataset.tab = tab;
+    $('#app').innerHTML = `<header><div><h1>우리 버킷리스트</h1></div></header>${GATES[shown]()}<p class="foot">버전 ${VERSION}</p>`;
+    return;
+  }
   swiped = drag = null; // 줄을 새로 그리므로 밀린 상태도 사라진다
   const T = TABS[tab], u = ui[tab];
   const mine = store.all().filter((x) => x.list === tab);
@@ -74,13 +94,31 @@ function render() {
       ${mine.length ? `<p>${mine.length}개 중 <b>${done.length}개</b> 완료</p>` : ''}</div>
       <button type="button" class="plus" data-act="adding" aria-expanded="${u.adding}" aria-label="${u.adding ? '입력칸 닫기' : '새로 추가'}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></header>
+    ${oldCard()}
     ${u.adding ? `<form id="add" class="card" novalidate>${field('name', T.hint, u.name)}<button class="primary">추가</button></form>` : ''}
     ${done.length ? `<h2>완료 ${done.length}</h2><ul class="rows">${(u.open ? done : done.slice(0, PAGE)).map(rowHtml).join('')}</ul>` : ''}
     ${done.length > PAGE ? `<button type="button" class="more" data-act="more" aria-expanded="${u.open}">${u.open ? '접기' : `완료 ${done.length - PAGE}개 더 보기`}</button>` : ''}
     ${todo.length ? `<h2>아직 ${todo.length}</h2><ul class="rows">${todo.map(rowHtml).join('')}</ul>` : ''}
     ${mine.length ? '' : '<p class="empty">오른쪽 위 + 를 눌러 첫 번째를 적어 보세요.</p>'}
-    <p class="foot">버전 ${VERSION} · 지금은 이 기기에만 저장돼요</p>`;
+    <p class="foot">${navigator.onLine ? '둘이 함께 보는 목록' : '인터넷 끊김 · 연결되면 저절로 저장돼요'} · 버전 ${VERSION}<br><button type="button" data-act="logout">로그아웃</button></p>`;
 }
+let moving = false;
+function oldCard() {
+  const n = store.oldCount();
+  return n ? `<div class="card old"><p>이 폰에만 적어둔 <b>${n}개</b>가 있어요.</p><button type="button" class="primary" data-act="move" ${moving ? 'disabled' : ''}>${moving ? '옮기는 중…' : '공유 목록으로 옮기기'}</button></div>` : '';
+}
+
+/** 상대가 바꾼 것이 들어왔을 때. 글을 쓰거나 줄을 끌거나 누르는 중이면 끝난 뒤에 그린다 */
+let waiting = 0, pressing = false, pressEnd = 0;
+function refresh() {
+  clearTimeout(waiting);
+  const typing = document.activeElement.matches('#app input');
+  if (shown === 'ready' && store.status() === 'ready' && (drag || pressing || typing || Date.now() - pressEnd < 400)) { waiting = setTimeout(refresh, 300); return; }
+  render();
+}
+document.addEventListener('pointerdown', () => { pressing = true; }, true);
+for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, () => { pressing = false; pressEnd = Date.now(); }, true);
+for (const k of ['online', 'offline']) addEventListener(k, refresh);
 
 /* ---------- 사진: 올리기 전에 줄인다 ---------- */
 async function shrink(file) {
@@ -120,7 +158,7 @@ function toast(text, label, onTap) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, 5000);
 }
-const FAIL = '저장하지 못했어요. 저장 공간을 확인해 주세요';
+const FAIL = '저장하지 못했어요. 잠시 뒤에 다시 해 주세요';
 const put = (item) => store.put(item) || (toast(FAIL), false);
 
 function ask(title, text, no, yes, onYes) {
@@ -172,11 +210,11 @@ const ACTS = {
   drop() { edit.thumb = ''; edit.photo = null; render(); },
   async view(id) {
     const x = store.get(id), img = $('#photo img');
-    let big;
-    try { big = await store.getPhoto(id); } catch (e) { /* 아래에서 작은 사진으로 대신한다 */ }
-    img.src = big || x.thumb;
+    img.src = x.thumb; // 큰 사진이 올 때까지 작은 사진을 보여준다
     img.alt = `${x.name} 사진`;
+    img.dataset.id = id;
     if (!$('#photo').open) $('#photo').showModal();
+    try { const big = await store.getPhoto(id); if (big && img.dataset.id === id) img.src = big; } catch (e) { /* 작은 사진으로 둔다 */ }
   },
   /** 밀어서 나온 삭제 버튼은 id를 주고, 고치기 화면의 삭제 버튼은 펼친 항목을 지운다 */
   del(id = edit.id) {
@@ -188,7 +226,7 @@ const ACTS = {
       let big;
       try { big = x.thumb && await store.getPhoto(id); } catch (e) { /* 큰 사진이 없어도 삭제는 한다 */ }
       if (!store.remove(id)) { render(); toast(FAIL); return; }
-      if (big) store.removePhoto(id).catch(() => {});
+      if (x.thumb) store.removePhoto(id).catch(() => {});
       toast('삭제했어요', '되돌리기', async () => {
         try { if (big) await store.putPhoto(id, big); } catch (e) { toast('사진은 되돌리지 못했어요'); }
         put(x);
@@ -202,7 +240,35 @@ const ACTS = {
     render();
     if (!u.open) $('.more').scrollIntoView({ block: 'nearest' });
   },
+  reload() { location.reload(); },
+  logout() {
+    ask('로그아웃할까요?', '목록은 지워지지 않아요\n다시 로그인하면 그대로 보여요', '아니요', '로그아웃', () => {
+      store.logout().catch(() => toast('아직 저장 중인 것이 있어요. 인터넷을 확인해 주세요'));
+    });
+  },
+  async move() {
+    if (moving) return;
+    moving = true; render();
+    try { await store.moveOld(); toast('공유 목록으로 옮겼어요'); } catch (e) { toast('다 옮기지 못했어요. 다시 눌러 주세요'); }
+    moving = false; refresh();
+  },
 };
+
+const LOGIN_ERRORS = {
+  'auth/network-request-failed': '인터넷 연결을 확인해 주세요',
+  'auth/too-many-requests': '여러 번 틀려서 잠시 막혔어요. 조금 뒤에 다시 해 주세요',
+  'auth/operation-not-allowed': 'Firebase에서 이메일 로그인이 아직 꺼져 있어요',
+};
+async function login(form) {
+  const { email, password } = form.elements, b = $('button', form);
+  if (!email.value.trim()) { email.focus(); return; }
+  if (!password.value) { password.focus(); return; }
+  b.disabled = true;
+  try { await store.login(email.value.trim(), password.value); $('#toast').hidden = true; document.activeElement.blur(); scrollTo(0, 0); } catch (e) {
+    toast(LOGIN_ERRORS[e.code] || '이메일이나 비밀번호가 맞지 않아요');
+    b.disabled = false;
+  }
+}
 
 async function saveEdit() {
   const d = edit, x = store.get(d.id), name = d.name.trim();
@@ -258,6 +324,7 @@ document.addEventListener('change', async (e) => {
 
 document.addEventListener('submit', (e) => {
   e.preventDefault();
+  if (e.target.id === 'login') { login(e.target); return; }
   if (e.target.id === 'edit') { saveEdit(); return; }
   if (e.target.id !== 'add') return;
   const u = ui[tab], raw = u.name, name = raw.trim();
@@ -393,5 +460,5 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Tab') document.body
 const recenter = () => { if (scrollX && (!window.visualViewport || visualViewport.scale <= 1)) scrollTo(0, scrollY); };
 addEventListener('scroll', recenter, { passive: true });
 
-store.start(render);
+store.start((mine) => (mine ? render() : refresh()), (code) => toast(code === 'not-found' ? '이미 삭제된 항목이에요' : FAIL));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
