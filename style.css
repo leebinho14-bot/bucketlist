@@ -20,7 +20,7 @@ button { border: 0; background: none; padding: 0; cursor: pointer; touch-action:
 .touch :focus-visible { outline: 0 !important; }
 h1, h2, p { margin: 0; }
 
-main { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 140px); }
+main { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 36px) 16px calc(env(safe-area-inset-bottom) + 140px); }
 header { margin: 0 4px; display: flex; align-items: center; gap: 12px; }
 h1 { font-size: 26px; line-height: 1.25; }
 header div { flex: 1; min-width: 0; }
