@@ -92,7 +92,7 @@ main .rows ~ h2.next { margin-top: 32px; }
 .sorting .lift.cat .slide { background: color-mix(in srgb, var(--c) 26%, var(--card)); }
 @media (prefers-reduced-motion: reduce) { .slide, .sorting li { transition: none; } }
 .check { flex: none; width: 50px; min-height: 55px; display: grid; place-items: center; align-self: start; }
-.check svg { width: 28px; height: 28px; border: 2px solid var(--sub); border-radius: 50%; fill: none; stroke: transparent; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.check svg { width: 22px; height: 22px; border: 1.5px solid #978c81; border-radius: 50%; fill: none; stroke: transparent; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .done .check svg { background: var(--c); border-color: var(--c); stroke: var(--on-accent); }
 .body { flex: 1; min-width: 0; min-height: 55px; padding: 8.5px 0; text-align: left; overflow-wrap: anywhere; display: flex; flex-direction: column; justify-content: center; }
 .body b { font-weight: 400; font-size: 17px; }
